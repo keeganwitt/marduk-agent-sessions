@@ -19,6 +19,18 @@ pub trait AgentAdapter: Send + Sync {
         0
     }
     fn delete_plan(&self, session: &Session) -> DeletePlan;
+    fn chat_workspaces(&self) -> Result<Vec<ChatWorkspace>, String> {
+        Ok(Vec::new())
+    }
+    fn unused_chat_workspaces(
+        &self,
+        _workspaces: &[ChatWorkspace],
+    ) -> Result<std::collections::HashSet<String>, String> {
+        Ok(Default::default())
+    }
+    fn is_same_chat_workspace(&self, _workspace: &ChatWorkspace) -> bool {
+        false
+    }
     /// How this agent's sessions are deleted and archived, in words for the help dialog.
     /// Keep it in step with `delete_plan` and `archive_command`.
     fn mechanics(&self) -> Mechanics;
@@ -94,6 +106,14 @@ pub trait AgentAdapter: Send + Sync {
     fn archive_command(&self, _session: &Session) -> Option<AgentCommand> {
         None
     }
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct ChatWorkspace {
+    pub(crate) thread_id: String,
+    pub(crate) folder: PathBuf,
+    pub(crate) resolved: PathBuf,
+    pub(crate) created: std::time::SystemTime,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]

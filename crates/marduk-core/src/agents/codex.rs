@@ -11,7 +11,9 @@ use serde_json::value::RawValue;
 use super::cli::{Cli, CliOverrides};
 use super::{env_dir, home_dir, total_size};
 use crate::adapter::ScanProgress;
-use crate::adapter::{AgentAdapter, AgentCommand, DeletePlan, Mechanics, ScanResult};
+use crate::adapter::{
+    AgentAdapter, AgentCommand, ChatWorkspace, DeletePlan, Mechanics, ScanResult,
+};
 use crate::cache::ParseCache;
 use crate::fs_util;
 use crate::jsonl;
@@ -20,6 +22,8 @@ use crate::resume::{ResumeMode, ResumeTarget};
 use crate::session::Fingerprint;
 use crate::session::Session;
 use crate::transcript::{self, Role, Transcript, TranscriptBuilder};
+
+mod workspace;
 
 /// Codex keeps rollouts at `sessions/YYYY/MM/DD/rollout-<time>-<id>.jsonl` (or `.jsonl.zst`)
 /// and moves them to `archived_sessions/` with `codex archive`. Thread names live in
@@ -182,13 +186,29 @@ impl AgentAdapter for CodexAdapter {
     fn mechanics(&self) -> Mechanics {
         Mechanics {
             delete: "Runs `codex delete --force <id>`, which deletes permanently, along with the \
-                     subagent sessions it spawned (but not its Guardian reviews). Needs the Codex \
-                     CLI; without it, Codex sessions are read-only."
+                     subagent sessions it spawned (but not its Guardian reviews). Verified projectless \
+                     chat folders can also be moved to the Trash. Needs the Codex CLI; without it, \
+                     Codex sessions are read-only."
                 .to_string(),
             archive: "Runs `codex archive <id>` or `codex unarchive <id>`, which move the \
                       session between Codex's sessions and archived_sessions folders."
                 .to_string(),
         }
+    }
+
+    fn chat_workspaces(&self) -> Result<Vec<ChatWorkspace>, String> {
+        self.desktop_workspaces()
+    }
+
+    fn unused_chat_workspaces(
+        &self,
+        workspaces: &[ChatWorkspace],
+    ) -> Result<HashSet<String>, String> {
+        self.verified_unused_workspaces(workspaces)
+    }
+
+    fn is_same_chat_workspace(&self, workspace: &ChatWorkspace) -> bool {
+        self.still_same_workspace(workspace)
     }
 
     fn delete_plan(&self, session: &Session) -> DeletePlan {
@@ -264,10 +284,21 @@ fn collect_rollouts(dir: &Path, files: &mut Vec<PathBuf>, result: &mut ScanResul
             return;
         }
     };
-    for entry in entries.flatten() {
+    for entry in entries {
+        let entry = match entry {
+            Ok(entry) => entry,
+            Err(error) => {
+                result.record_error(format!("{}: {error}", dir.display()));
+                continue;
+            }
+        };
         let path = entry.path();
-        let Ok(file_type) = entry.file_type() else {
-            continue;
+        let file_type = match entry.file_type() {
+            Ok(file_type) => file_type,
+            Err(error) => {
+                result.record_error(format!("{}: {error}", path.display()));
+                continue;
+            }
         };
         let name = entry.file_name();
         let name = name.to_string_lossy();
@@ -310,6 +341,7 @@ struct Parsed {
     spawned: bool,
     seen_header: bool,
     cwd: Option<String>,
+    turn_directories: HashSet<String>,
     first_prompt: Option<String>,
     span: jsonl::Span,
     /// Forked subagents start with a copy of their parent's history; records numbered
@@ -622,10 +654,13 @@ fn parse_line(parsed: &mut Parsed, line: &str) {
             }
         }
         Some("turn_context") if !inherited => {
-            if let Ok(context) = serde_json::from_str::<Value>(payload.get())
-                && let Some(model) = context["model"].as_str()
-            {
-                crate::session::note_model(&mut parsed.models, model);
+            if let Ok(context) = serde_json::from_str::<Value>(payload.get()) {
+                if let Some(model) = context["model"].as_str() {
+                    crate::session::note_model(&mut parsed.models, model);
+                }
+                if let Some(cwd) = context["cwd"].as_str() {
+                    parsed.turn_directories.insert(cwd.to_owned());
+                }
             }
         }
         Some("event_msg")

@@ -3,6 +3,7 @@ mod dto;
 mod settings;
 mod terminal;
 
+use std::collections::HashMap;
 use std::sync::Arc;
 use std::time::SystemTime;
 
@@ -13,8 +14,8 @@ use tauri::Manager;
 
 use cli_settings::CliStatus;
 use dto::{
-    AgentHelpDto, ArchiveResult, DeleteResult, MemoryStoreDto, PreviewItem, ProjectPurgeDto,
-    ScanResponse, TranscriptDto,
+    AgentHelpDto, ArchiveResult, DeleteResult, MemoryStoreDto, OrphanWorkspaceDto, PreviewItem,
+    ProjectPurgeDto, ScanResponse, TranscriptDto, WorkspaceCleanup,
 };
 use settings::SettingsStore;
 
@@ -126,6 +127,7 @@ async fn delete_sessions(
     catalog: tauri::State<'_, SharedCatalog>,
     labels: tauri::State<'_, SharedLabels>,
     uids: Vec<String>,
+    workspace_uids: Vec<String>,
     on_progress: tauri::ipc::Channel<dto::TaskProgressDto>,
 ) -> Result<Vec<DeleteResult>, String> {
     let catalog = catalog.inner().clone();
@@ -135,10 +137,15 @@ async fn delete_sessions(
             .iter()
             .filter_map(|uid| Some((uid.clone(), catalog.key_of(uid)?)))
             .collect();
-        let outcomes =
-            catalog.delete_with_progress(&uids, &SystemBackend, SystemTime::now(), &|progress| {
+        let (outcomes, mut workspaces) = catalog.delete_with_chat_workspaces(
+            &uids,
+            &workspace_uids,
+            &SystemBackend,
+            SystemTime::now(),
+            &|progress| {
                 let _ = on_progress.send(progress.into());
-            });
+            },
+        );
         let deleted: Vec<String> = outcomes
             .iter()
             .filter(|(_, outcome)| {
@@ -153,7 +160,51 @@ async fn delete_sessions(
         let _ = labels.forget(&deleted);
         outcomes
             .into_iter()
-            .map(|(uid, outcome)| dto::delete_result(uid, outcome))
+            .map(|(uid, outcome)| {
+                let workspace_cleanup = workspaces.remove(&uid).map(WorkspaceCleanup::from);
+                let mut result = dto::delete_result(uid, outcome);
+                if let DeleteResult::Deleted { workspace, .. } = &mut result {
+                    *workspace = workspace_cleanup;
+                }
+                result
+            })
+            .collect()
+    })
+    .await
+}
+
+#[tauri::command]
+async fn preview_orphan_workspaces(
+    catalog: tauri::State<'_, SharedCatalog>,
+) -> Result<Vec<OrphanWorkspaceDto>, String> {
+    let catalog = catalog.inner().clone();
+    blocking(move || {
+        catalog
+            .preview_orphan_workspaces(SystemTime::now())
+            .map(|workspaces| {
+                workspaces
+                    .into_iter()
+                    .map(|workspace| OrphanWorkspaceDto {
+                        thread_id: workspace.thread_id,
+                        folder: workspace.folder.display().to_string(),
+                    })
+                    .collect()
+            })
+    })
+    .await?
+}
+
+#[tauri::command]
+async fn trash_orphan_workspaces(
+    catalog: tauri::State<'_, SharedCatalog>,
+    thread_ids: Vec<String>,
+) -> Result<HashMap<String, WorkspaceCleanup>, String> {
+    let catalog = catalog.inner().clone();
+    blocking(move || {
+        catalog
+            .trash_orphan_workspaces(&thread_ids, &SystemBackend, SystemTime::now())
+            .into_iter()
+            .map(|(id, result)| (id, result.into()))
             .collect()
     })
     .await
@@ -597,6 +648,8 @@ pub fn run() {
             scan_sessions,
             preview_delete,
             delete_sessions,
+            preview_orphan_workspaces,
+            trash_orphan_workspaces,
             toggle_archive,
             reveal_session_file,
             open_project_dir,

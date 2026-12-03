@@ -23,6 +23,7 @@ interface Props {
     uids: string[],
     memoryFolders: string[],
     purges: ProjectPurge[],
+    workspaceUids: string[],
   ) => void;
   onCancel: () => void;
   onReveal: (path: string) => void;
@@ -77,6 +78,9 @@ export function DeleteDialog({
       else next.delete(folder);
       return next;
     });
+  const [workspaceUids, setWorkspaceUids] = useState<ReadonlySet<string>>(
+    new Set(),
+  );
   const ready = items.filter((item) => item.refusedReason === null);
   const refused = items.filter((item) => item.refusedReason !== null);
   const toTrash = ready.filter((item) => !item.permanent);
@@ -137,6 +141,30 @@ export function DeleteDialog({
                     homeDir={homeDir}
                     onReveal={onReveal}
                   />
+                  {item.workspaceFolder && (
+                    <div className="memory-offer">
+                      <label>
+                        <input
+                          type="checkbox"
+                          checked={workspaceUids.has(item.uid)}
+                          disabled={busy}
+                          onChange={(event) => {
+                            const next = new Set(workspaceUids);
+                            if (event.target.checked) next.add(item.uid);
+                            else next.delete(item.uid);
+                            setWorkspaceUids(next);
+                          }}
+                        />
+                        <span>
+                          {t("dialogs.workspace.offer")}
+                          <code className="workspace-path">
+                            {item.workspaceFolder}
+                          </code>
+                        </span>
+                      </label>
+                      <p className="muted">{t("dialogs.workspace.note")}</p>
+                    </div>
+                  )}
                 </li>
               ))}
             </ul>
@@ -255,6 +283,12 @@ export function DeleteDialog({
                   .map((store) => store.folder)
                   .filter((folder) => memoryChosen.has(folder)),
                 purges.filter((purge) => purgesChosen.has(purge.folder)),
+                ready
+                  .filter(
+                    (item) =>
+                      item.workspaceFolder && workspaceUids.has(item.uid),
+                  )
+                  .map((item) => item.uid),
               )
             }
             disabled={busy || ready.length === 0}

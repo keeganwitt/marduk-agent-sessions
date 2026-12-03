@@ -1710,6 +1710,11 @@ button.filter-project svg {
   align-items: baseline;
 }
 
+.workspace-path {
+  display: block;
+  overflow-wrap: anywhere;
+}
+
 .memory-offer p {
   margin: 2px 0 8px 22px;
   font-size: 12px;

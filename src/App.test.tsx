@@ -18,6 +18,8 @@ vi.mock("./lib/ipc", () => ({
   scanSessions: vi.fn(),
   previewDelete: vi.fn(),
   deleteSessions: vi.fn(),
+  previewOrphanWorkspaces: vi.fn(),
+  trashOrphanWorkspaces: vi.fn(),
   toggleArchive: vi.fn(),
   revealSessionFile: vi.fn(),
   openProjectDir: vi.fn(),
@@ -264,7 +266,11 @@ describe("App", () => {
       within(dialog).getByRole("button", { name: "Move to Trash" }),
     );
 
-    expect(deleteSessions).toHaveBeenCalledWith(["u1"], expect.any(Function));
+    expect(deleteSessions).toHaveBeenCalledWith(
+      ["u1"],
+      expect.any(Function),
+      [],
+    );
     expect(
       await screen.findByText(/Moved 1 session to the Trash/),
     ).toBeInTheDocument();
@@ -279,6 +285,76 @@ describe("App", () => {
     await user.click(screen.getByRole("tab", { name: "Sessions" }));
     expect(
       screen.getByText(/Moved 1 session to the Trash/),
+    ).toBeInTheDocument();
+  });
+
+  it("offers the exact Codex workspace unchecked and reports when cleanup keeps it", async () => {
+    const user = userEvent.setup();
+    const folder = "/home/me/Documents/Codex/2026-11-06/chat";
+    scanSessions.mockResolvedValue(
+      scanOf(makeSession({ uid: "u1", title: "Codex chat" })),
+    );
+    previewDelete.mockResolvedValue([
+      previewOf({ uid: "u1", permanent: true, workspaceFolder: folder }),
+    ]);
+    deleteSessions.mockResolvedValue([
+      {
+        status: "deleted",
+        uid: "u1",
+        files: [],
+        command: "codex delete",
+        workspace: { status: "kept", message: "An archived session uses it." },
+      },
+    ]);
+    render(<App />);
+    await user.click(
+      await screen.findByRole("checkbox", { name: "Select Codex chat" }),
+    );
+    await user.click(screen.getByRole("button", { name: "Delete…" }));
+    const dialog = await screen.findByRole("dialog");
+    const choice = within(dialog).getByRole("checkbox", {
+      name: /Move this Codex workspace/,
+    });
+    expect(choice).not.toBeChecked();
+    expect(within(dialog).getByText(folder)).toBeInTheDocument();
+    await user.click(choice);
+    await user.click(within(dialog).getByRole("button", { name: "Delete" }));
+    expect(deleteSessions).toHaveBeenCalledWith(["u1"], expect.any(Function), [
+      "u1",
+    ]);
+    expect(
+      await screen.findByText(/Workspace kept.*An archived session uses it/),
+    ).toBeInTheDocument();
+  });
+
+  it("moves only the selected orphan workspace", async () => {
+    const user = userEvent.setup();
+    scanSessions.mockResolvedValue(scanOf());
+    vi.mocked(ipc.previewOrphanWorkspaces).mockResolvedValue([
+      { threadId: "one", folder: "/home/me/Documents/Codex/2026-11-06/one" },
+      { threadId: "two", folder: "/home/me/Documents/Codex/2026-11-06/two" },
+    ]);
+    vi.mocked(ipc.trashOrphanWorkspaces).mockResolvedValue({
+      two: { status: "trashed" },
+    });
+    render(<App />);
+    await user.click(
+      await screen.findByRole("button", { name: "Orphaned Codex workspaces" }),
+    );
+    const dialog = await screen.findByRole("dialog");
+    const confirm = within(dialog).getByRole("button", {
+      name: "Move to Trash",
+    });
+    const choice = await within(dialog).findByRole("checkbox", {
+      name: /\/two$/,
+    });
+    expect(confirm).toBeDisabled();
+    expect(choice).not.toBeChecked();
+    await user.click(choice);
+    await user.click(confirm);
+    expect(ipc.trashOrphanWorkspaces).toHaveBeenCalledWith(["two"]);
+    expect(
+      await within(dialog).findByText("Workspace moved to the Trash."),
     ).toBeInTheDocument();
   });
 
@@ -753,7 +829,11 @@ describe("App", () => {
       within(dialog).getByRole("button", { name: "Move to Trash" }),
     );
 
-    expect(deleteSessions).toHaveBeenCalledWith(["a"], expect.any(Function));
+    expect(deleteSessions).toHaveBeenCalledWith(
+      ["a"],
+      expect.any(Function),
+      [],
+    );
   });
 
   it("sorts by a column, reverses on the second click, and clears on the third", async () => {
@@ -1653,7 +1733,11 @@ describe("App", () => {
       within(dialog).getByRole("button", { name: "Move to Trash" }),
     );
 
-    expect(deleteSessions).toHaveBeenCalledWith(["p"], expect.any(Function));
+    expect(deleteSessions).toHaveBeenCalledWith(
+      ["p"],
+      expect.any(Function),
+      [],
+    );
     expect(
       await screen.findByText(/Moved 1 session to the Trash/),
     ).toBeVisible();
