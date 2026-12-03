@@ -5,6 +5,18 @@ export const dialogs = defineMessages(
   {
     "dialogs.cancel": "Cancel",
     "dialogs.close": "Close",
+    "dialogs.workspace.offer": "Move this Codex workspace to the Trash",
+    "dialogs.workspace.note":
+      "The whole folder, including generated and personal files, will be moved after the session is deleted.",
+    "dialogs.workspace.orphans": "Orphaned Codex workspaces",
+    "dialogs.workspace.empty":
+      "No orphaned Codex workspaces could be verified.",
+    "dialogs.workspace.orphanNote":
+      "Codex recorded these folders, but no saved session currently uses them. Select the folders you want to move to the Trash, including their contents.",
+    "dialogs.workspace.trashed": "Workspace moved to the Trash.",
+    "dialogs.workspace.kept": "Workspace kept. {reason}",
+    "dialogs.workspace.trashedCount":
+      "Moved Codex workspaces to the Trash ({count}).",
     "dialogs.working": "Working…",
     "dialogs.delete.progress": "Delete progress",
     "dialogs.delete.titleTrash": {
@@ -53,6 +65,19 @@ export const dialogs = defineMessages(
     es: {
       "dialogs.cancel": "Cancelar",
       "dialogs.close": "Cerrar",
+      "dialogs.workspace.offer":
+        "Mover este espacio de trabajo de Codex a la papelera",
+      "dialogs.workspace.note":
+        "La carpeta entera, incluidos los archivos generados y personales, se moverá después de eliminar la sesión.",
+      "dialogs.workspace.orphans": "Espacios de trabajo huérfanos de Codex",
+      "dialogs.workspace.empty":
+        "No se pudo verificar ningún espacio de trabajo huérfano de Codex.",
+      "dialogs.workspace.orphanNote":
+        "Codex registró estas carpetas, pero ninguna sesión guardada las usa. Selecciona las carpetas que quieras mover a la papelera con su contenido.",
+      "dialogs.workspace.trashed": "Espacio de trabajo movido a la papelera.",
+      "dialogs.workspace.kept": "Se conservó el espacio de trabajo. {reason}",
+      "dialogs.workspace.trashedCount":
+        "Espacios de trabajo de Codex movidos a la papelera ({count}).",
       "dialogs.working": "Procesando…",
       "dialogs.delete.progress": "Progreso de la eliminación",
       "dialogs.delete.titleTrash": {
@@ -101,6 +126,19 @@ export const dialogs = defineMessages(
     "pt-BR": {
       "dialogs.cancel": "Cancelar",
       "dialogs.close": "Fechar",
+      "dialogs.workspace.offer":
+        "Mover este espaço de trabalho do Codex para a Lixeira",
+      "dialogs.workspace.note":
+        "A pasta inteira, incluindo arquivos gerados e pessoais, será movida após a exclusão da sessão.",
+      "dialogs.workspace.orphans": "Espaços de trabalho órfãos do Codex",
+      "dialogs.workspace.empty":
+        "Não foi possível verificar espaços de trabalho órfãos do Codex.",
+      "dialogs.workspace.orphanNote":
+        "O Codex registrou estas pastas, mas nenhuma sessão salva as utiliza. Selecione as pastas que deseja mover para a Lixeira com seu conteúdo.",
+      "dialogs.workspace.trashed": "Espaço de trabalho movido para a Lixeira.",
+      "dialogs.workspace.kept": "Espaço de trabalho mantido. {reason}",
+      "dialogs.workspace.trashedCount":
+        "Espaços de trabalho do Codex movidos para a Lixeira ({count}).",
       "dialogs.working": "Processando…",
       "dialogs.delete.progress": "Progresso da exclusão",
       "dialogs.delete.titleTrash": {
@@ -149,6 +187,19 @@ export const dialogs = defineMessages(
     fr: {
       "dialogs.cancel": "Annuler",
       "dialogs.close": "Fermer",
+      "dialogs.workspace.offer":
+        "Mettre cet espace de travail Codex à la corbeille",
+      "dialogs.workspace.note":
+        "Le dossier entier, y compris les fichiers générés et personnels, sera déplacé après la suppression de la session.",
+      "dialogs.workspace.orphans": "Espaces de travail Codex orphelins",
+      "dialogs.workspace.empty":
+        "Aucun espace de travail Codex orphelin n’a pu être vérifié.",
+      "dialogs.workspace.orphanNote":
+        "Codex a enregistré ces dossiers, mais aucune session enregistrée ne les utilise. Sélectionnez les dossiers à mettre à la corbeille avec leur contenu.",
+      "dialogs.workspace.trashed": "Espace de travail mis à la corbeille.",
+      "dialogs.workspace.kept": "Espace de travail conservé. {reason}",
+      "dialogs.workspace.trashedCount":
+        "Espaces de travail Codex mis à la corbeille ({count}).",
       "dialogs.working": "En cours…",
       "dialogs.delete.progress": "Progression de la suppression",
       "dialogs.delete.titleTrash": {
@@ -197,6 +248,20 @@ export const dialogs = defineMessages(
     de: {
       "dialogs.cancel": "Abbrechen",
       "dialogs.close": "Schließen",
+      "dialogs.workspace.offer":
+        "Diesen Codex-Arbeitsbereich in den Papierkorb verschieben",
+      "dialogs.workspace.note":
+        "Der gesamte Ordner einschließlich generierter und persönlicher Dateien wird nach dem Löschen der Sitzung verschoben.",
+      "dialogs.workspace.orphans": "Verwaiste Codex-Arbeitsbereiche",
+      "dialogs.workspace.empty":
+        "Es konnten keine verwaisten Codex-Arbeitsbereiche bestätigt werden.",
+      "dialogs.workspace.orphanNote":
+        "Codex hat diese Ordner erfasst, aber keine gespeicherte Sitzung verwendet sie. Wähle die Ordner aus, die samt Inhalt in den Papierkorb verschoben werden sollen.",
+      "dialogs.workspace.trashed":
+        "Arbeitsbereich in den Papierkorb verschoben.",
+      "dialogs.workspace.kept": "Arbeitsbereich beibehalten. {reason}",
+      "dialogs.workspace.trashedCount":
+        "Codex-Arbeitsbereiche in den Papierkorb verschoben ({count}).",
       "dialogs.working": "Wird ausgeführt …",
       "dialogs.delete.progress": "Löschfortschritt",
       "dialogs.delete.titleTrash": {
@@ -245,6 +310,18 @@ export const dialogs = defineMessages(
     ja: {
       "dialogs.cancel": "キャンセル",
       "dialogs.close": "閉じる",
+      "dialogs.workspace.offer": "この Codex ワークスペースをゴミ箱に移動",
+      "dialogs.workspace.note":
+        "セッションを削除した後、生成ファイルや個人ファイルを含むフォルダー全体を移動します。",
+      "dialogs.workspace.orphans": "孤立した Codex ワークスペース",
+      "dialogs.workspace.empty":
+        "孤立した Codex ワークスペースは確認できませんでした。",
+      "dialogs.workspace.orphanNote":
+        "これらのフォルダーは Codex に記録されていますが、保存済みのセッションでは使用されていません。内容ごとゴミ箱に移動するフォルダーを選択してください。",
+      "dialogs.workspace.trashed": "ワークスペースをゴミ箱に移動しました。",
+      "dialogs.workspace.kept": "ワークスペースを保持しました。{reason}",
+      "dialogs.workspace.trashedCount":
+        "Codex ワークスペースをゴミ箱に移動しました（{count} 件）。",
       "dialogs.working": "処理中…",
       "dialogs.delete.progress": "削除の進行状況",
       "dialogs.delete.titleTrash": {
@@ -287,6 +364,18 @@ export const dialogs = defineMessages(
     ko: {
       "dialogs.cancel": "취소",
       "dialogs.close": "닫기",
+      "dialogs.workspace.offer": "이 Codex 작업 공간을 휴지통으로 이동",
+      "dialogs.workspace.note":
+        "세션을 삭제한 뒤 생성된 파일과 개인 파일을 포함한 폴더 전체를 이동합니다.",
+      "dialogs.workspace.orphans": "연결이 끊긴 Codex 작업 공간",
+      "dialogs.workspace.empty":
+        "연결이 끊긴 Codex 작업 공간을 확인할 수 없습니다.",
+      "dialogs.workspace.orphanNote":
+        "Codex에 기록된 폴더지만 저장된 세션에서 사용하지 않습니다. 내용과 함께 휴지통으로 옮길 폴더를 선택하세요.",
+      "dialogs.workspace.trashed": "작업 공간을 휴지통으로 옮겼습니다.",
+      "dialogs.workspace.kept": "작업 공간을 유지했습니다. {reason}",
+      "dialogs.workspace.trashedCount":
+        "Codex 작업 공간을 휴지통으로 옮겼습니다({count}개).",
       "dialogs.working": "처리 중…",
       "dialogs.delete.progress": "삭제 진행률",
       "dialogs.delete.titleTrash": {
@@ -329,6 +418,17 @@ export const dialogs = defineMessages(
     "zh-Hans": {
       "dialogs.cancel": "取消",
       "dialogs.close": "关闭",
+      "dialogs.workspace.offer": "将此 Codex 工作区移到废纸篓",
+      "dialogs.workspace.note":
+        "删除会话后，将移动整个文件夹，包括生成的文件和个人文件。",
+      "dialogs.workspace.orphans": "没有关联会话的 Codex 工作区",
+      "dialogs.workspace.empty": "未能确认有任何未关联的 Codex 工作区。",
+      "dialogs.workspace.orphanNote":
+        "Codex 记录了这些文件夹，但没有已保存的会话在使用它们。请选择要连同内容一起移到废纸篓的文件夹。",
+      "dialogs.workspace.trashed": "工作区已移到废纸篓。",
+      "dialogs.workspace.kept": "已保留工作区。{reason}",
+      "dialogs.workspace.trashedCount":
+        "已将 Codex 工作区移到废纸篓（{count} 个）。",
       "dialogs.working": "正在处理…",
       "dialogs.delete.progress": "删除进度",
       "dialogs.delete.titleTrash": {
@@ -368,6 +468,19 @@ export const dialogs = defineMessages(
     ru: {
       "dialogs.cancel": "Отмена",
       "dialogs.close": "Закрыть",
+      "dialogs.workspace.offer":
+        "Переместить эту рабочую папку Codex в корзину",
+      "dialogs.workspace.note":
+        "После удаления сеанса вся папка, включая созданные и личные файлы, будет перемещена в корзину.",
+      "dialogs.workspace.orphans": "Рабочие папки Codex без сеансов",
+      "dialogs.workspace.empty":
+        "Не удалось подтвердить наличие рабочих папок Codex без сеансов.",
+      "dialogs.workspace.orphanNote":
+        "Codex записал эти папки, но ни один сохранённый сеанс их не использует. Выберите папки, которые хотите переместить в корзину вместе с содержимым.",
+      "dialogs.workspace.trashed": "Рабочая папка перемещена в корзину.",
+      "dialogs.workspace.kept": "Рабочая папка сохранена. {reason}",
+      "dialogs.workspace.trashedCount":
+        "Рабочие папки Codex перемещены в корзину ({count}).",
       "dialogs.working": "Выполняется…",
       "dialogs.delete.progress": "Ход удаления",
       "dialogs.delete.titleTrash": {

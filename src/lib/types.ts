@@ -118,11 +118,26 @@ export interface PreviewItem {
   command: string | null;
   warning: string | null;
   refusedReason: string | null;
+  workspaceFolder?: string | null;
 }
+
+export interface OrphanWorkspace {
+  threadId: string;
+  folder: string;
+}
+
+export type WorkspaceCleanup =
+  { status: "trashed" } | { status: "kept"; message: string };
 
 export type DeleteResult =
   | { status: "trashed"; uid: string; files: string[] }
-  | { status: "deleted"; uid: string; files: string[]; command: string }
+  | {
+      status: "deleted";
+      uid: string;
+      files: string[];
+      command: string;
+      workspace?: WorkspaceCleanup;
+    }
   | { status: "refused"; uid: string; message: string }
   | { status: "failed"; uid: string; message: string };
 

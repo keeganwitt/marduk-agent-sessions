@@ -10,6 +10,7 @@ import type {
   FileDetail,
   Label,
   MemoryStore,
+  OrphanWorkspace,
   PreviewItem,
   ProjectPurge,
   ScanProgress,
@@ -18,6 +19,7 @@ import type {
   TerminalPreference,
   TerminalSettings,
   Transcript,
+  WorkspaceCleanup,
 } from "./types";
 
 export function scanSessions(
@@ -43,11 +45,23 @@ function progressChannel(
 export function deleteSessions(
   uids: string[],
   onProgress: (progress: TaskProgress) => void = () => {},
+  workspaceUids: string[] = [],
 ): Promise<DeleteResult[]> {
   return invoke("delete_sessions", {
     uids,
+    workspaceUids,
     onProgress: progressChannel(onProgress),
   });
+}
+
+export function previewOrphanWorkspaces(): Promise<OrphanWorkspace[]> {
+  return invoke("preview_orphan_workspaces");
+}
+
+export function trashOrphanWorkspaces(
+  threadIds: string[],
+): Promise<Record<string, WorkspaceCleanup>> {
+  return invoke("trash_orphan_workspaces", { threadIds });
 }
 
 export function toggleArchive(

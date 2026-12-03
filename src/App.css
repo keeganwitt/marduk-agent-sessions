@@ -57,6 +57,7 @@ body {
 
 .toolbar {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 10px;
 }
@@ -105,6 +106,7 @@ body {
 
 .app-actions {
   display: flex;
+  white-space: nowrap;
   gap: 2px;
   margin-left: auto;
 }
@@ -112,7 +114,7 @@ body {
 .toolbar-search {
   margin-left: auto;
   min-width: 140px;
-  flex-shrink: 1;
+  flex: 1 1 140px;
 }
 
 .toolbar-search + .app-actions {
@@ -1710,6 +1712,11 @@ button.filter-project svg {
   align-items: baseline;
 }
 
+.workspace-path {
+  display: block;
+  overflow-wrap: anywhere;
+}
+
 .memory-offer p {
   margin: 2px 0 8px 22px;
   font-size: 12px;
@@ -1746,7 +1753,7 @@ button.filter-project svg {
 }
 
 .toolbar-search {
-  width: min(320px, 28vw);
+  max-width: min(320px, 28vw);
   font: inherit;
   color: inherit;
   padding: 5px 8px;

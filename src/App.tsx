@@ -3,6 +3,7 @@ import { DeleteDialog } from "./components/DeleteDialog";
 import { FilesDialog } from "./components/FilesDialog";
 import { HelpDialog } from "./components/HelpDialog";
 import { MemoryView } from "./components/MemoryView";
+import { OrphanWorkspacesDialog } from "./components/OrphanWorkspacesDialog";
 import { LabelMenu } from "./components/LabelMenu";
 import { SettingsDialog } from "./components/SettingsDialog";
 import { TranscriptPanel } from "./components/TranscriptPanel";
@@ -241,6 +242,7 @@ export default function App() {
   const [transcriptFor, setTranscriptFor] = useState<SessionRow | null>(null);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [helpOpen, setHelpOpen] = useState(false);
+  const [orphanOpen, setOrphanOpen] = useState(false);
   const [labels, setLabels] = useState<Label[]>([]);
   const [labelMenuOpen, setLabelMenuOpen] = useState(false);
   const [columns, setColumns] = useState<ColumnPrefs>(loadColumnPrefs);
@@ -449,19 +451,35 @@ export default function App() {
     uids: string[],
     memoryFolders: string[],
     purges: ProjectPurge[],
+    workspaceUids: string[],
   ) => {
     setDeleting(true);
-    const total = uids.length + memoryFolders.length + purges.length;
+    const sessionSteps = uids.length + workspaceUids.length;
+    const total = sessionSteps + memoryFolders.length + purges.length;
     let followUpsDone = 0;
     const advanceFollowUp = () => {
       followUpsDone += 1;
-      setDeleteProgress({ done: uids.length + followUpsDone, total });
+      setDeleteProgress({ done: sessionSteps + followUpsDone, total });
     };
     setDeleteProgress({ done: 0, total });
     try {
-      const outcome = await deleteSessions(uids, (progress) =>
-        setDeleteProgress({ done: progress.done, total }),
+      const outcome = await deleteSessions(
+        uids,
+        (progress) => setDeleteProgress({ done: progress.done, total }),
+        workspaceUids,
       );
+      setDeleteProgress({ done: sessionSteps, total });
+      const workspaces = outcome.flatMap((result) =>
+        result.status === "deleted" && result.workspace
+          ? [result.workspace]
+          : [],
+      );
+      const workspaceProblems = workspaces.flatMap((workspace) =>
+        workspace.status === "kept"
+          ? [t("dialogs.workspace.kept", { reason: workspace.message })]
+          : [],
+      );
+      const workspaceTrashed = workspaces.length - workspaceProblems.length;
       const removed = new Set(
         outcome
           .filter(
@@ -522,10 +540,12 @@ export default function App() {
           memoryTrashed > 1 &&
             t("app.notice.memoryMany", { count: memoryTrashed }),
           purged > 0 && t("app.notice.purged", { count: purged }),
+          workspaceTrashed > 0 &&
+            t("dialogs.workspace.trashedCount", { count: workspaceTrashed }),
         ]
           .filter(Boolean)
           .join(" "),
-        problems: [...result.problems, ...memoryProblems],
+        problems: [...result.problems, ...workspaceProblems, ...memoryProblems],
       });
       setPreview(null);
       // Agent deletes can take related sessions with them (OpenCode deletes child sessions).
@@ -754,6 +774,16 @@ export default function App() {
           />
         )}
         <div className="app-actions">
+          {scan && view === "sessions" && (
+            <button
+              type="button"
+              className="quiet"
+              disabled={busy}
+              onClick={() => setOrphanOpen(true)}
+            >
+              {t("dialogs.workspace.orphans")}
+            </button>
+          )}
           <button
             type="button"
             className="quiet"
@@ -865,6 +895,9 @@ export default function App() {
         </div>
       )}
 
+      {orphanOpen && (
+        <OrphanWorkspacesDialog onClose={() => setOrphanOpen(false)} />
+      )}
       {helpOpen && (
         <HelpDialog
           homeDir={scan?.homeDir ?? ""}
@@ -907,8 +940,8 @@ export default function App() {
           purges={purgeOffers}
           busy={deleting}
           progress={deleteProgress}
-          onConfirm={(uids, folders, purges) =>
-            void confirmDelete(uids, folders, purges)
+          onConfirm={(uids, folders, purges, workspaceUids) =>
+            void confirmDelete(uids, folders, purges, workspaceUids)
           }
           onCancel={() => setPreview(null)}
           onReveal={(path) => void reveal(path)}

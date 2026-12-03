@@ -208,6 +208,30 @@ pub struct PreviewItem {
     pub command: Option<String>,
     pub warning: Option<String>,
     pub refused_reason: Option<String>,
+    pub workspace_folder: Option<String>,
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct OrphanWorkspaceDto {
+    pub thread_id: String,
+    pub folder: String,
+}
+
+#[derive(Serialize, Debug, PartialEq)]
+#[serde(rename_all = "camelCase", tag = "status")]
+pub enum WorkspaceCleanup {
+    Trashed,
+    Kept { message: String },
+}
+
+impl From<Result<(), String>> for WorkspaceCleanup {
+    fn from(result: Result<(), String>) -> Self {
+        match result {
+            Ok(()) => Self::Trashed,
+            Err(message) => Self::Kept { message },
+        }
+    }
 }
 
 #[derive(Serialize, Debug, PartialEq)]
@@ -221,6 +245,8 @@ pub enum DeleteResult {
         uid: String,
         files: Vec<String>,
         command: String,
+        #[serde(skip_serializing_if = "Option::is_none")]
+        workspace: Option<WorkspaceCleanup>,
     },
     Refused {
         uid: String,
@@ -399,6 +425,9 @@ pub fn preview_item(catalog: &Catalog, preview: Preview) -> PreviewItem {
         command,
         warning,
         refused_reason,
+        workspace_folder: preview
+            .workspace_folder
+            .map(|path| path.display().to_string()),
     }
 }
 
@@ -412,6 +441,7 @@ pub fn delete_result(uid: String, outcome: DeleteOutcome) -> DeleteResult {
             uid,
             files: paths(files),
             command,
+            workspace: None,
         },
         DeleteOutcome::Refused { reason } => DeleteResult::Refused {
             uid,

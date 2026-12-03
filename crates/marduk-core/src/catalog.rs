@@ -8,6 +8,9 @@ use crate::delete::{self, ArchiveOutcome, DeleteBackend, DeleteOutcome, PlannedD
 use crate::resume::{ResumeLaunch, ResumeMode, ResumeTarget};
 use crate::session::Session;
 
+mod workspaces;
+pub use workspaces::{OrphanWorkspace, WorkspaceResults};
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct ScanStatus {
     pub done: u64,
@@ -92,6 +95,7 @@ pub struct Preview {
     pub uid: String,
     pub session: Option<Session>,
     pub result: Result<PlannedDelete, String>,
+    pub workspace_folder: Option<std::path::PathBuf>,
 }
 
 pub struct AgentHelp {
@@ -107,6 +111,7 @@ pub struct Catalog {
     adapters: Vec<Box<dyn AgentAdapter>>,
     running_window: Duration,
     snapshot: Mutex<HashMap<String, (usize, Session)>>,
+    workspaces: Mutex<workspaces::WorkspacePreviews>,
 }
 
 /// Unique per stored copy of a session, unlike `Session::key`, which two copies share.
@@ -151,6 +156,7 @@ impl Catalog {
             adapters,
             running_window,
             snapshot: Mutex::new(HashMap::new()),
+            workspaces: Mutex::default(),
         }
     }
 
@@ -454,48 +460,54 @@ impl Catalog {
             .filter_map(|uid| snapshot.get(uid))
             .map(|(_, session)| (session.agent, session.id.as_str()))
             .collect();
-        uids.iter()
-            .map(|uid| match snapshot.get(uid) {
-                Some((_, session))
-                    if deleted_with_selected_ancestor(&snapshot, session, &selected) =>
-                {
-                    Preview {
-                        uid: uid.clone(),
-                        session: Some(session.clone()),
-                        result: Err(
-                            "Deleted along with its parent session, which is also selected."
-                                .to_string(),
-                        ),
+        let mut items: Vec<_> =
+            uids.iter()
+                .map(|uid| match snapshot.get(uid) {
+                    Some((_, session))
+                        if deleted_with_selected_ancestor(&snapshot, session, &selected) =>
+                    {
+                        Preview {
+                            uid: uid.clone(),
+                            session: Some(session.clone()),
+                            workspace_folder: None,
+                            result: Err(
+                                "Deleted along with its parent session, which is also selected."
+                                    .to_string(),
+                            ),
+                        }
                     }
-                }
-                None => Preview {
-                    uid: uid.clone(),
-                    session: None,
-                    result: Err(not_found()),
-                },
-                Some((index, session)) => {
-                    let adapter = self.adapters[*index].as_ref();
-                    let result = delete::preflight(adapter, session, now, self.running_window).map(
-                        |mut plan| {
-                            if plan.warning.is_none() {
-                                plan.warning = descendants_warning(
-                                    &snapshot,
-                                    session,
-                                    adapter.display_name(),
-                                    plan.is_permanent(),
-                                );
-                            }
-                            plan
-                        },
-                    );
-                    Preview {
+                    None => Preview {
                         uid: uid.clone(),
-                        session: Some(session.clone()),
-                        result,
+                        session: None,
+                        workspace_folder: None,
+                        result: Err(not_found()),
+                    },
+                    Some((index, session)) => {
+                        let adapter = self.adapters[*index].as_ref();
+                        let result = delete::preflight(adapter, session, now, self.running_window)
+                            .map(|mut plan| {
+                                if plan.warning.is_none() {
+                                    plan.warning = descendants_warning(
+                                        &snapshot,
+                                        session,
+                                        adapter.display_name(),
+                                        plan.is_permanent(),
+                                    );
+                                }
+                                plan
+                            });
+                        Preview {
+                            uid: uid.clone(),
+                            session: Some(session.clone()),
+                            workspace_folder: None,
+                            result,
+                        }
                     }
-                }
-            })
-            .collect()
+                })
+                .collect();
+        drop(snapshot);
+        self.preview_session_workspaces(&mut items);
+        items
     }
 
     pub fn delete(
