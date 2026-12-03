@@ -8,7 +8,7 @@ Your coding agents are less monstrous than Tiamat, but left alone they make thei
 
 It reads the transcripts that coding agents keep on disk. You can filter by agent, age, size or project, then delete the sessions you don't need, or archive them when the agent supports archiving.
 
-![Marduk listing Claude Code, Codex, OpenCode, GitHub Copilot and Pi sessions, with labels, models, a running session, expanded subagents, two selected sessions whose delete includes a Guardian review, and the + Filter menu open](docs/screenshot.png)
+![Marduk’s Sessions tab with labeled sessions, expanded subagents, two selected sessions, the + Filter menu, and the Orphaned Codex workspaces button](docs/screenshot.png)
 
 ## Supported agents
 
@@ -38,6 +38,14 @@ Use the row’s **More actions** menu to reopen a Claude Code, Codex, GitHub Cop
 **Settings → Terminal** defaults to **Automatic**. On macOS, automatic selection uses the system’s command-file association when it points to a supported terminal and otherwise uses Terminal.app. On Windows, it uses the system’s default console host. On Linux, it tries the desktop’s terminal resolver or the system terminal alternative before looking for an installed terminal. You can pick a terminal in Settings, including iTerm2 and cmux on macOS, Ghostty and kitty on macOS and Linux, Windows Terminal, Windows PowerShell, and mintty (Cygwin) on Windows, and WezTerm and Alacritty on all three platforms.
 
 Terminal.app and iTerm2 may ask for macOS Automation permission. cmux requires a socket access mode that accepts connections from external apps. Marduk uses the cmux CLI and its configured authentication. [cmux Automation settings](https://cmux.com/docs/configuration#automation)
+
+## Codex workspace cleanup
+
+When deleting a Codex session, you can also move its verified chat folder under `Documents/Codex` to the Trash. The delete confirmation shows the path and leaves that option unchecked.
+
+Open **Orphaned Codex workspaces** in the Sessions toolbar to review leftover folders whose mapping is still recorded by Codex Desktop. Marduk checks active and archived sessions again before moving the folders you select.
+
+![The Orphaned Codex workspaces dialog listing two dated chat folders with checkboxes and a Move to Trash button](docs/orphan-workspaces.png)
 
 ## Subagent sessions
 
