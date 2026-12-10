@@ -131,7 +131,19 @@ impl DemoHome {
 
     fn reset(&self) -> io::Result<()> {
         if self.root.join(MARKER).is_file() {
-            fs::remove_dir_all(&self.root)?;
+            // Keep MARKER in place while clearing so an interrupted or locked reset stays recoverable.
+            for entry in fs::read_dir(&self.root)? {
+                let entry = entry?;
+                if entry.file_name() == MARKER {
+                    continue;
+                }
+                let path = entry.path();
+                if entry.file_type()?.is_dir() {
+                    fs::remove_dir_all(&path)?;
+                } else {
+                    fs::remove_file(&path)?;
+                }
+            }
         } else if fs::read_dir(&self.root).is_ok_and(|mut entries| entries.next().is_some()) {
             return Err(io::Error::new(
                 io::ErrorKind::AlreadyExists,
@@ -140,8 +152,9 @@ impl DemoHome {
                     self.root.display()
                 ),
             ));
+        } else {
+            fs::create_dir_all(&self.root)?;
         }
-        fs::create_dir_all(&self.root)?;
         fs::write(self.root.join(MARKER), "")
     }
 }
