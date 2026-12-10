@@ -1,5 +1,4 @@
 use std::collections::HashMap;
-use std::path::PathBuf;
 use std::sync::Mutex;
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::time::{Duration, Instant, SystemTime};
@@ -118,7 +117,7 @@ pub struct Catalog {
 
 struct FilesystemDeletePreview {
     fingerprint: Fingerprint,
-    files: Vec<(PathBuf, PathBuf)>,
+    files: delete::FilesystemDelete,
 }
 
 /// Unique per stored copy of a session, unlike `Session::key`, which two copies share.
@@ -521,12 +520,7 @@ impl Catalog {
                 if plan.is_permanent() {
                     return None;
                 }
-                let files = plan
-                    .files
-                    .iter()
-                    .map(|path| path.canonicalize().map(|resolved| (path.clone(), resolved)))
-                    .collect::<std::io::Result<_>>()
-                    .ok()?;
+                let files = delete::FilesystemDelete::capture(&plan.files).ok()?;
                 Some((
                     item.uid.clone(),
                     FilesystemDeletePreview {
@@ -1278,6 +1272,26 @@ mod tests {
         );
 
         let uids = [uid(main)];
+        fs::write(&child, "updated subagent transcript").unwrap();
+        let (outcome, _) = catalog.delete_with_confirmed_files_and_workspaces(
+            &uids,
+            &uids,
+            &[],
+            &NoopTrash,
+            SystemTime::now(),
+            &|_| {},
+        );
+        assert!(matches!(
+            &outcome[0].1,
+            DeleteOutcome::Refused { reason } if reason.contains("changed")
+        ));
+        assert!(parent.exists());
+        assert_eq!(
+            fs::read_to_string(&child).unwrap(),
+            "updated subagent transcript"
+        );
+
+        assert!(catalog.preview(&uids, SystemTime::now())[0].result.is_ok());
         let (outcome, _) = catalog.delete_with_confirmed_files_and_workspaces(
             &uids,
             &uids,

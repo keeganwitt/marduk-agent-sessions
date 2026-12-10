@@ -1,5 +1,4 @@
-use std::fs;
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 use std::time::{Duration, SystemTime};
 
 use crate::adapter::{AgentAdapter, AgentCommand, DeletePlan};
@@ -7,6 +6,9 @@ use crate::fs_util;
 use crate::session::Session;
 
 const AGENT_COMMAND_TIMEOUT: Duration = Duration::from_secs(60);
+
+mod filesystem;
+pub(crate) use filesystem::FilesystemDelete;
 
 pub trait DeleteBackend {
     fn trash(&self, paths: &[PathBuf]) -> Result<(), String>;
@@ -197,7 +199,7 @@ pub(crate) fn execute_with_confirmation(
     backend: &dyn DeleteBackend,
     now: SystemTime,
     running_window: Duration,
-    confirmed_files: Option<&[(PathBuf, PathBuf)]>,
+    confirmed_files: Option<&FilesystemDelete>,
 ) -> DeleteOutcome {
     let plan = match preflight(adapter, session, now, running_window) {
         Err(reason) => return DeleteOutcome::Refused { reason },
@@ -205,20 +207,14 @@ pub(crate) fn execute_with_confirmation(
     };
     if let Some(confirmed_files) = confirmed_files {
         if plan.method != Method::Trash
-            || !plan
-                .files
-                .iter()
-                .eq(confirmed_files.iter().map(|(path, _)| path))
-            || confirmed_files
-                .iter()
-                .any(|(path, resolved)| path.canonicalize().as_ref().ok() != Some(resolved))
+            || FilesystemDelete::capture(&plan.files).as_ref().ok() != Some(confirmed_files)
         {
             return DeleteOutcome::Refused {
                 reason: "The session's delete plan changed. Preview it again before deleting permanently."
                     .into(),
             };
         }
-        return match delete_files(confirmed_files, &session.primary_file, &adapter.roots()) {
+        return match confirmed_files.remove(&session.primary_file, &adapter.roots()) {
             Ok(()) => DeleteOutcome::DeletedPermanently { files: plan.files },
             Err(error) => DeleteOutcome::Failed { error },
         };
@@ -246,38 +242,10 @@ pub(crate) fn execute_with_confirmation(
     }
 }
 
-fn delete_files(
-    files: &[(PathBuf, PathBuf)],
-    primary_file: &Path,
-    roots: &[PathBuf],
-) -> Result<(), String> {
-    let mut ordered: Vec<_> = files.iter().collect();
-    ordered.sort_by_key(|(path, _)| primary_file.starts_with(path));
-    for (path, resolved) in ordered {
-        if !fs_util::is_strictly_within(path, roots)
-            || path.canonicalize().as_ref().ok() != Some(resolved)
-        {
-            return Err(format!(
-                "Could not permanently delete {} because it changed or is outside the session folders.",
-                path.display()
-            ));
-        }
-        fs::symlink_metadata(path)
-            .and_then(|metadata| {
-                if metadata.is_dir() {
-                    fs::remove_dir_all(path)
-                } else {
-                    fs::remove_file(path)
-                }
-            })
-            .map_err(|error| format!("Could not permanently delete {}: {error}", path.display()))?;
-    }
-    Ok(())
-}
-
 #[cfg(test)]
 mod tests {
     use std::cell::RefCell;
+    use std::fs;
     use std::path::Path;
 
     use chrono::Utc;
@@ -456,7 +424,7 @@ mod tests {
             root,
             archive: None,
         };
-        let confirmed_files = [(file.clone(), file.canonicalize().unwrap())];
+        let confirmed_files = FilesystemDelete::capture(std::slice::from_ref(&file)).unwrap();
         fs::write(&companion, "new session data").unwrap();
         let outcome = execute_with_confirmation(
             &adapter,
