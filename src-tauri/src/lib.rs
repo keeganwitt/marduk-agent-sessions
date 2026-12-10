@@ -128,6 +128,7 @@ async fn delete_sessions(
     labels: tauri::State<'_, SharedLabels>,
     uids: Vec<String>,
     workspace_uids: Vec<String>,
+    permanent_filesystem_uids: Option<Vec<String>>,
     on_progress: tauri::ipc::Channel<dto::TaskProgressDto>,
 ) -> Result<Vec<DeleteResult>, String> {
     let catalog = catalog.inner().clone();
@@ -137,8 +138,9 @@ async fn delete_sessions(
             .iter()
             .filter_map(|uid| Some((uid.clone(), catalog.key_of(uid)?)))
             .collect();
-        let (outcomes, mut workspaces) = catalog.delete_with_chat_workspaces(
+        let (outcomes, mut workspaces) = catalog.delete_with_confirmed_files_and_workspaces(
             &uids,
+            permanent_filesystem_uids.as_deref().unwrap_or_default(),
             &workspace_uids,
             &SystemBackend,
             SystemTime::now(),
@@ -152,6 +154,7 @@ async fn delete_sessions(
                 matches!(
                     outcome,
                     marduk_core::DeleteOutcome::Trashed { .. }
+                        | marduk_core::DeleteOutcome::DeletedPermanently { .. }
                         | marduk_core::DeleteOutcome::DeletedByAgent { .. }
                 )
             })

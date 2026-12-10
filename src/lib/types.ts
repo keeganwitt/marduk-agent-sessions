@@ -135,7 +135,7 @@ export type DeleteResult =
       status: "deleted";
       uid: string;
       files: string[];
-      command: string;
+      command?: string;
       workspace?: WorkspaceCleanup;
     }
   | { status: "refused"; uid: string; message: string }

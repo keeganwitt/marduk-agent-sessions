@@ -472,7 +472,7 @@ impl AgentAdapter for VsCodeChatAdapter {
     fn mechanics(&self) -> Mechanics {
         Mechanics {
             delete: format!(
-                "Moves the chat's file, and the checkpoints of files it edited, to the Trash. \
+                "Moves the chat's file and its checkpoints to the Trash by default. \
                  VS Code has no command to delete a chat. {HISTORY_WARNING}"
             ),
             archive: "VS Code has no chat archive.".to_string(),

@@ -96,7 +96,7 @@ impl AgentAdapter for PiAdapter {
 
     fn mechanics(&self) -> Mechanics {
         Mechanics {
-            delete: "Moves the transcript to the Trash, as Pi's own session picker does."
+            delete: "Moves the transcript to the Trash by default, as Pi's session picker does."
                 .to_string(),
             archive: "Pi has no archive.".to_string(),
         }

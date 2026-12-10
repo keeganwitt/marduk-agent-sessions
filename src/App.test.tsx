@@ -270,6 +270,7 @@ describe("App", () => {
       ["u1"],
       expect.any(Function),
       [],
+      [],
     );
     expect(
       await screen.findByText(/Moved 1 session to the Trash/),
@@ -285,6 +286,67 @@ describe("App", () => {
     await user.click(screen.getByRole("tab", { name: "Sessions" }));
     expect(
       screen.getByText(/Moved 1 session to the Trash/),
+    ).toBeInTheDocument();
+  });
+
+  it("requires a fresh opt-in and confirms permanent deletion only for the session files", async () => {
+    const user = userEvent.setup();
+    scanSessions.mockResolvedValue(
+      scanOf(
+        makeSession({ uid: "file", title: "Claude session" }),
+        makeSession({ uid: "native", title: "Codex session" }),
+      ),
+    );
+    previewDelete.mockResolvedValue([
+      previewOf({ uid: "file", files: ["/p/session.jsonl"] }),
+      previewOf({ uid: "native", permanent: true, command: "codex delete" }),
+    ]);
+    deleteSessions.mockResolvedValue([
+      { status: "deleted", uid: "file", files: ["/p/session.jsonl"] },
+      { status: "deleted", uid: "native", files: [], command: "codex delete" },
+    ]);
+
+    render(<App />);
+    await user.click(
+      await screen.findByRole("checkbox", { name: "Select Claude session" }),
+    );
+    await user.click(
+      screen.getByRole("checkbox", { name: "Select Codex session" }),
+    );
+    const openDeleteDialog = async () => {
+      await user.click(screen.getByRole("button", { name: "Delete…" }));
+      return within(await screen.findByRole("dialog"));
+    };
+    let dialog = await openDeleteDialog();
+    let choice = dialog.getByRole("checkbox", {
+      name: "Delete session files permanently",
+    });
+    expect(choice).not.toBeChecked();
+    await user.click(choice);
+    expect(dialog.getByText(/This can’t be undone/)).toBeInTheDocument();
+    expect(dialog.getByText("session.jsonl")).toBeInTheDocument();
+    expect(deleteSessions).not.toHaveBeenCalled();
+    await user.click(dialog.getByRole("button", { name: "Cancel" }));
+
+    dialog = await openDeleteDialog();
+    choice = dialog.getByRole("checkbox", {
+      name: "Delete session files permanently",
+    });
+    expect(choice).not.toBeChecked();
+    await user.click(choice);
+    await user.click(
+      dialog.getByRole("button", { name: "Delete permanently" }),
+    );
+
+    expect(deleteSessions).toHaveBeenCalledWith(
+      expect.arrayContaining(["file", "native"]),
+      expect.any(Function),
+      [],
+      ["file"],
+    );
+    expect(ipc.trashMemory).not.toHaveBeenCalled();
+    expect(
+      await screen.findByText(/Permanently deleted 2 sessions/),
     ).toBeInTheDocument();
   });
 
@@ -319,9 +381,12 @@ describe("App", () => {
     expect(within(dialog).getByText(folder)).toBeInTheDocument();
     await user.click(choice);
     await user.click(within(dialog).getByRole("button", { name: "Delete" }));
-    expect(deleteSessions).toHaveBeenCalledWith(["u1"], expect.any(Function), [
-      "u1",
-    ]);
+    expect(deleteSessions).toHaveBeenCalledWith(
+      ["u1"],
+      expect.any(Function),
+      ["u1"],
+      [],
+    );
     expect(
       await screen.findByText(/Workspace kept.*An archived session uses it/),
     ).toBeInTheDocument();
@@ -832,6 +897,7 @@ describe("App", () => {
     expect(deleteSessions).toHaveBeenCalledWith(
       ["a"],
       expect.any(Function),
+      [],
       [],
     );
   });
@@ -1736,6 +1802,7 @@ describe("App", () => {
     expect(deleteSessions).toHaveBeenCalledWith(
       ["p"],
       expect.any(Function),
+      [],
       [],
     );
     expect(

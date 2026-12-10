@@ -46,10 +46,12 @@ export function deleteSessions(
   uids: string[],
   onProgress: (progress: TaskProgress) => void = () => {},
   workspaceUids: string[] = [],
+  permanentFilesystemUids: string[] = [],
 ): Promise<DeleteResult[]> {
   return invoke("delete_sessions", {
     uids,
     workspaceUids,
+    permanentFilesystemUids,
     onProgress: progressChannel(onProgress),
   });
 }

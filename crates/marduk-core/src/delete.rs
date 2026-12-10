@@ -7,6 +7,9 @@ use crate::session::Session;
 
 const AGENT_COMMAND_TIMEOUT: Duration = Duration::from_secs(60);
 
+mod filesystem;
+pub(crate) use filesystem::FilesystemDelete;
+
 pub trait DeleteBackend {
     fn trash(&self, paths: &[PathBuf]) -> Result<(), String>;
     fn run(&self, command: &AgentCommand) -> Result<(), String>;
@@ -64,6 +67,9 @@ impl PlannedDelete {
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum DeleteOutcome {
     Trashed {
+        files: Vec<PathBuf>,
+    },
+    DeletedPermanently {
         files: Vec<PathBuf>,
     },
     DeletedByAgent {
@@ -184,10 +190,35 @@ pub fn execute(
     now: SystemTime,
     running_window: Duration,
 ) -> DeleteOutcome {
+    execute_with_confirmation(adapter, session, backend, now, running_window, None)
+}
+
+pub(crate) fn execute_with_confirmation(
+    adapter: &dyn AgentAdapter,
+    session: &Session,
+    backend: &dyn DeleteBackend,
+    now: SystemTime,
+    running_window: Duration,
+    confirmed_files: Option<&FilesystemDelete>,
+) -> DeleteOutcome {
     let plan = match preflight(adapter, session, now, running_window) {
         Err(reason) => return DeleteOutcome::Refused { reason },
         Ok(plan) => plan,
     };
+    if let Some(confirmed_files) = confirmed_files {
+        if plan.method != Method::Trash
+            || FilesystemDelete::capture(&plan.files).as_ref().ok() != Some(confirmed_files)
+        {
+            return DeleteOutcome::Refused {
+                reason: "The session's delete plan changed. Preview it again before deleting permanently."
+                    .into(),
+            };
+        }
+        return match confirmed_files.remove(&session.primary_file, &adapter.roots()) {
+            Ok(()) => DeleteOutcome::DeletedPermanently { files: plan.files },
+            Err(error) => DeleteOutcome::Failed { error },
+        };
+    }
     let command = plan.command_line();
     match plan.method {
         Method::Trash => match backend.trash(&plan.files) {
@@ -381,6 +412,35 @@ mod tests {
             }
         );
         assert_eq!(*backend.trashed.borrow(), vec![vec![file]]);
+    }
+
+    #[test]
+    fn permanent_delete_refuses_new_paths_since_preview() {
+        let (_dir, root, file) = setup();
+        let session = old_session(&file);
+        let companion = root.join("companion");
+        let adapter = FakeAdapter {
+            plan: trash_plan(&[&file, &companion]),
+            root,
+            archive: None,
+        };
+        let confirmed_files = FilesystemDelete::capture(std::slice::from_ref(&file)).unwrap();
+        fs::write(&companion, "new session data").unwrap();
+        let outcome = execute_with_confirmation(
+            &adapter,
+            &session,
+            &FakeBackend::default(),
+            now(),
+            WINDOW,
+            Some(&confirmed_files),
+        );
+
+        assert!(matches!(
+            outcome,
+            DeleteOutcome::Refused { reason } if reason.contains("delete plan changed")
+        ));
+        assert!(file.exists());
+        assert!(companion.exists());
     }
 
     #[test]

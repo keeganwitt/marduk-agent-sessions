@@ -29,7 +29,7 @@ OpenCode and Kilo (an OpenCode fork) keep every session in one SQLite database. 
 
 For JetBrains Air, Marduk shows sessions with a local Air conversation log. Air's Agent Sessions window can also show cloud runs and sessions from external tools. Session coverage in Marduk depends on which logs IntelliJ has saved on this machine. [Air session management](https://www.jetbrains.com/help/air/air-in-ides-manage-sessions.html)
 
-When an agent has its own delete or archive command, Marduk uses it so the agent's indexes stay consistent. For other deletable sessions, Marduk uses the system Trash. Claude Code and Pi have no per-session delete command. Pi's own session picker also uses the Trash.
+When an agent has its own delete or archive command, Marduk uses it so the agent's indexes stay consistent. For other deletable sessions, the system Trash is the default and you can opt in to permanent deletion. Claude Code and Pi have no per-session delete command. Pi's own session picker also uses the Trash.
 
 ## Reopen a session
 
@@ -78,7 +78,7 @@ The app explains these too: **Help** has a tab per topic, and an **Agents** tab 
 
 **Help → Check for updates** checks GitHub for the latest Marduk release and offers a download link when a newer version is available. Checks run only when clicked; downloads open in your browser.
 
-- **Trash for file-based deletes.** Marduk uses the system Trash (Recycle Bin on Windows) for sessions that support file-based deletion. A failed move reports an error. The confirmation dialog labels irreversible native deletes _Permanent_ and shows the exact command.
+- **Trash or permanent deletion for session files.** Marduk defaults to the system Trash (Recycle Bin on Windows). You can opt in and confirm permanent deletion in the same dialog. A failed move to the Trash reports an error. The confirmation dialog labels irreversible deletes _Permanent_ and shows the exact command for native deletes.
 - **Running sessions are never changed.** A session whose transcript changed in the last 5 minutes is marked _Running_ and can't be deleted or archived.
 - **Changed since scan is refused.** If a transcript's size or modification time changed after the scan, Marduk refuses to delete it and asks you to rescan.
 - **Confined to agent folders.** Every path is resolved (following `..` and symlinks) and must sit inside the agent's session folder.

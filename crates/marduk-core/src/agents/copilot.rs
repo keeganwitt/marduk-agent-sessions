@@ -16,8 +16,8 @@ use crate::session::Fingerprint;
 use crate::session::Session;
 use crate::transcript::{self, Role, Transcript, TranscriptBuilder};
 
-/// Copilot's delete is an in-session slash command (`/session delete`), so Marduk moves the
-/// folder to the Trash, which leaves Copilot's search index pointing at it.
+/// Copilot's slash command (`/session delete`) is interactive. Removing the session folder
+/// leaves Copilot's search index pointing at it.
 const INDEX_WARNING: &str = "Copilot's session search index keeps an entry for this session until you run `/chronicle reindex` in Copilot, and a copy synced to your GitHub account stays until you delete it in the GitHub Copilot app.";
 
 /// Copilot CLI and the GitHub Copilot app (built on it) keep one folder per session at `session-state/<id>/`, holding an
@@ -141,7 +141,7 @@ impl AgentAdapter for CopilotAdapter {
         Mechanics {
             delete:
                 "Covers Copilot CLI and the GitHub Copilot app, which share this folder. Moves \
-                     the session folder to the Trash; Copilot's own delete is only in its \
+                     the session folder to the Trash by default. Copilot's own delete is only in its \
                      interactive UI. Run `/chronicle reindex` in Copilot afterwards to update its \
                      search index. A copy synced to your GitHub account isn't affected."
                     .to_string(),
