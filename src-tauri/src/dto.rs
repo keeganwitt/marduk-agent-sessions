@@ -244,7 +244,8 @@ pub enum DeleteResult {
     Deleted {
         uid: String,
         files: Vec<String>,
-        command: String,
+        #[serde(skip_serializing_if = "Option::is_none")]
+        command: Option<String>,
         #[serde(skip_serializing_if = "Option::is_none")]
         workspace: Option<WorkspaceCleanup>,
     },
@@ -437,10 +438,16 @@ pub fn delete_result(uid: String, outcome: DeleteOutcome) -> DeleteResult {
             uid,
             files: paths(files),
         },
+        DeleteOutcome::DeletedPermanently { files } => DeleteResult::Deleted {
+            uid,
+            files: paths(files),
+            command: None,
+            workspace: None,
+        },
         DeleteOutcome::DeletedByAgent { files, command } => DeleteResult::Deleted {
             uid,
             files: paths(files),
-            command,
+            command: Some(command),
             workspace: None,
         },
         DeleteOutcome::Refused { reason } => DeleteResult::Refused {

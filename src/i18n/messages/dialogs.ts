@@ -56,6 +56,11 @@ export const dialogs = defineMessages(
     "dialogs.delete.skipped": "Skipped ({count})",
     "dialogs.delete.confirmDelete": "Delete",
     "dialogs.delete.confirmTrash": "Move to Trash",
+    "dialogs.delete.permanentFilesystemChoice":
+      "Delete session files permanently",
+    "dialogs.delete.permanentFilesystemWarning":
+      "The listed session files and folders will be permanently deleted. This can’t be undone.",
+    "dialogs.delete.confirmPermanent": "Delete permanently",
     "dialogs.files.databaseNote":
       "{agent} keeps all sessions in one shared database, so this session has no files of its own. Deleting it removes its rows through {agent}'s own command; the database file stays.",
     "dialogs.files.missing": "missing",
@@ -118,6 +123,11 @@ export const dialogs = defineMessages(
       "dialogs.delete.skipped": "Omitidas ({count})",
       "dialogs.delete.confirmDelete": "Eliminar",
       "dialogs.delete.confirmTrash": "Mover a la Papelera",
+      "dialogs.delete.permanentFilesystemChoice":
+        "Eliminar permanentemente los archivos de sesión",
+      "dialogs.delete.permanentFilesystemWarning":
+        "Los archivos y carpetas de sesión de la lista se eliminarán permanentemente. Esta acción no se puede deshacer.",
+      "dialogs.delete.confirmPermanent": "Eliminar permanentemente",
       "dialogs.files.databaseNote":
         "{agent} guarda todas las sesiones en una base de datos compartida, así que esta sesión no tiene archivos propios. Al eliminarla, sus filas se borran con el propio comando de {agent}; el archivo de la base de datos se conserva.",
       "dialogs.files.missing": "no existe",
@@ -179,6 +189,11 @@ export const dialogs = defineMessages(
       "dialogs.delete.skipped": "Ignoradas ({count})",
       "dialogs.delete.confirmDelete": "Excluir",
       "dialogs.delete.confirmTrash": "Mover para a Lixeira",
+      "dialogs.delete.permanentFilesystemChoice":
+        "Excluir permanentemente os arquivos da sessão",
+      "dialogs.delete.permanentFilesystemWarning":
+        "Os arquivos e as pastas de sessão listados serão excluídos permanentemente. Essa ação não pode ser desfeita.",
+      "dialogs.delete.confirmPermanent": "Excluir permanentemente",
       "dialogs.files.databaseNote":
         "O {agent} guarda todas as sessões em um único banco de dados compartilhado, então esta sessão não tem arquivos próprios. Excluí-la remove as linhas dela pelo próprio comando do {agent}; o arquivo do banco de dados continua.",
       "dialogs.files.missing": "ausente",
@@ -240,6 +255,11 @@ export const dialogs = defineMessages(
       "dialogs.delete.skipped": "Ignorées ({count})",
       "dialogs.delete.confirmDelete": "Supprimer",
       "dialogs.delete.confirmTrash": "Placer dans la Corbeille",
+      "dialogs.delete.permanentFilesystemChoice":
+        "Supprimer définitivement les fichiers de session",
+      "dialogs.delete.permanentFilesystemWarning":
+        "Les fichiers et dossiers de session listés seront supprimés définitivement. Cette action est irréversible.",
+      "dialogs.delete.confirmPermanent": "Supprimer définitivement",
       "dialogs.files.databaseNote":
         "{agent} conserve toutes les sessions dans une seule base de données partagée : cette session n'a donc pas de fichiers propres. La supprimer efface ses lignes via la commande de {agent} lui-même ; le fichier de la base de données reste.",
       "dialogs.files.missing": "introuvable",
@@ -302,6 +322,11 @@ export const dialogs = defineMessages(
       "dialogs.delete.skipped": "Übersprungen ({count})",
       "dialogs.delete.confirmDelete": "Löschen",
       "dialogs.delete.confirmTrash": "In den Papierkorb legen",
+      "dialogs.delete.permanentFilesystemChoice":
+        "Sitzungsdateien endgültig löschen",
+      "dialogs.delete.permanentFilesystemWarning":
+        "Die aufgeführten Sitzungsdateien und -ordner werden endgültig gelöscht. Das lässt sich nicht rückgängig machen.",
+      "dialogs.delete.confirmPermanent": "Endgültig löschen",
       "dialogs.files.databaseNote":
         "{agent} speichert alle Sitzungen in einer gemeinsamen Datenbank, daher hat diese Sitzung keine eigenen Dateien. Beim Löschen werden ihre Zeilen mit dem eigenen Befehl von {agent} entfernt; die Datenbankdatei bleibt erhalten.",
       "dialogs.files.missing": "fehlt",
@@ -356,6 +381,11 @@ export const dialogs = defineMessages(
       "dialogs.delete.skipped": "スキップ（{count}）",
       "dialogs.delete.confirmDelete": "削除",
       "dialogs.delete.confirmTrash": "ゴミ箱に移動",
+      "dialogs.delete.permanentFilesystemChoice":
+        "セッションファイルを完全に削除する",
+      "dialogs.delete.permanentFilesystemWarning":
+        "一覧にあるセッションファイルとフォルダーは完全に削除されます。この操作は元に戻せません。",
+      "dialogs.delete.confirmPermanent": "完全に削除する",
       "dialogs.files.databaseNote":
         "{agent} はすべてのセッションを 1 つの共有データベースに保存するため、このセッション自体のファイルはありません。削除すると {agent} 自身のコマンドでその行が削除されます。データベースファイルは残ります。",
       "dialogs.files.missing": "見つかりません",
@@ -410,6 +440,10 @@ export const dialogs = defineMessages(
       "dialogs.delete.skipped": "건너뜀 ({count})",
       "dialogs.delete.confirmDelete": "삭제",
       "dialogs.delete.confirmTrash": "휴지통으로 이동",
+      "dialogs.delete.permanentFilesystemChoice": "세션 파일 영구 삭제",
+      "dialogs.delete.permanentFilesystemWarning":
+        "목록에 있는 세션 파일과 폴더가 영구적으로 삭제됩니다. 이 작업은 되돌릴 수 없습니다.",
+      "dialogs.delete.confirmPermanent": "영구 삭제",
       "dialogs.files.databaseNote":
         "{agent}는 모든 세션을 하나의 공유 데이터베이스에 보관하므로 이 세션에는 자체 파일이 없습니다. 삭제하면 {agent} 자체 명령으로 해당 행이 제거되며, 데이터베이스 파일은 남습니다.",
       "dialogs.files.missing": "없음",
@@ -460,6 +494,10 @@ export const dialogs = defineMessages(
       "dialogs.delete.skipped": "已跳过（{count}）",
       "dialogs.delete.confirmDelete": "删除",
       "dialogs.delete.confirmTrash": "移到废纸篓",
+      "dialogs.delete.permanentFilesystemChoice": "永久删除会话文件",
+      "dialogs.delete.permanentFilesystemWarning":
+        "列出的会话文件和文件夹将被永久删除。此操作无法撤销。",
+      "dialogs.delete.confirmPermanent": "永久删除",
       "dialogs.files.databaseNote":
         "{agent} 将所有会话保存在一个共享数据库中，因此此会话没有自己的文件。删除它会通过 {agent} 自己的命令移除其数据行；数据库文件会保留。",
       "dialogs.files.missing": "缺失",
@@ -530,6 +568,11 @@ export const dialogs = defineMessages(
       "dialogs.delete.skipped": "Пропущено ({count})",
       "dialogs.delete.confirmDelete": "Удалить",
       "dialogs.delete.confirmTrash": "Переместить в Корзину",
+      "dialogs.delete.permanentFilesystemChoice":
+        "Удалить файлы сеансов безвозвратно",
+      "dialogs.delete.permanentFilesystemWarning":
+        "Указанные файлы и папки сеансов будут удалены безвозвратно. Это действие нельзя отменить.",
+      "dialogs.delete.confirmPermanent": "Удалить безвозвратно",
       "dialogs.files.databaseNote":
         "{agent} хранит все сессии в одной общей базе данных, поэтому у этой сессии нет собственных файлов. При удалении её строки удаляются собственной командой {agent}; файл базы данных остаётся.",
       "dialogs.files.missing": "отсутствует",

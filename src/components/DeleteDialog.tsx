@@ -24,6 +24,7 @@ interface Props {
     memoryFolders: string[],
     purges: ProjectPurge[],
     workspaceUids: string[],
+    permanentFilesystemUids: string[],
   ) => void;
   onCancel: () => void;
   onReveal: (path: string) => void;
@@ -81,12 +82,14 @@ export function DeleteDialog({
   const [workspaceUids, setWorkspaceUids] = useState<ReadonlySet<string>>(
     new Set(),
   );
+  const [deletePermanently, setDeletePermanently] = useState(false);
   const ready = items.filter((item) => item.refusedReason === null);
   const refused = items.filter((item) => item.refusedReason !== null);
   const toTrash = ready.filter((item) => !item.permanent);
   const permanent = ready.filter((item) => item.permanent);
+  const permanentFilesystem = deletePermanently && toTrash.length > 0;
   const title =
-    permanent.length === 0
+    permanent.length === 0 && !permanentFilesystem
       ? t("dialogs.delete.titleTrash", { count: ready.length })
       : t("dialogs.delete.titleDelete", { count: ready.length });
 
@@ -100,8 +103,28 @@ export function DeleteDialog({
       >
         <h2 id="delete-title">{title}</h2>
         <div className="dialog-body">
-          {toTrash.length > 0 && (
+          {toTrash.length > 0 && !permanentFilesystem && (
             <p>{t("dialogs.delete.trashNote", { count: toTrash.length })}</p>
+          )}
+          {toTrash.length > 0 && (
+            <div className="memory-offer">
+              <label>
+                <input
+                  type="checkbox"
+                  checked={deletePermanently}
+                  disabled={busy}
+                  onChange={(event) =>
+                    setDeletePermanently(event.target.checked)
+                  }
+                />
+                <span>{t("dialogs.delete.permanentFilesystemChoice")}</span>
+              </label>
+              {permanentFilesystem && (
+                <p className="permanent-warning" role="alert">
+                  {t("dialogs.delete.permanentFilesystemWarning")}
+                </p>
+              )}
+            </div>
           )}
           {permanent.length > 0 && (
             <p className="permanent-warning" role="alert">
@@ -124,7 +147,7 @@ export function DeleteDialog({
                     {item.agentName && (
                       <span className="muted"> · {item.agentName}</span>
                     )}
-                    {item.permanent && (
+                    {(item.permanent || permanentFilesystem) && (
                       <span className="badge danger">
                         {t("dialogs.delete.permanentBadge")}
                       </span>
@@ -289,15 +312,18 @@ export function DeleteDialog({
                       item.workspaceFolder && workspaceUids.has(item.uid),
                   )
                   .map((item) => item.uid),
+                permanentFilesystem ? toTrash.map((item) => item.uid) : [],
               )
             }
             disabled={busy || ready.length === 0}
           >
             {busy
               ? t("dialogs.working")
-              : permanent.length > 0
-                ? t("dialogs.delete.confirmDelete")
-                : t("dialogs.delete.confirmTrash")}
+              : permanentFilesystem
+                ? t("dialogs.delete.confirmPermanent")
+                : permanent.length > 0
+                  ? t("dialogs.delete.confirmDelete")
+                  : t("dialogs.delete.confirmTrash")}
           </button>
         </div>
       </div>

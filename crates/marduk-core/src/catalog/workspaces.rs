@@ -78,9 +78,34 @@ impl Catalog {
         now: SystemTime,
         report: &dyn Fn(TaskProgress),
     ) -> (Vec<(String, DeleteOutcome)>, WorkspaceResults) {
+        self.delete_with_confirmed_files_and_workspaces(
+            uids,
+            &[],
+            workspace_uids,
+            backend,
+            now,
+            report,
+        )
+    }
+
+    pub fn delete_with_confirmed_files_and_workspaces(
+        &self,
+        uids: &[String],
+        permanent_filesystem_uids: &[String],
+        workspace_uids: &[String],
+        backend: &dyn DeleteBackend,
+        now: SystemTime,
+        report: &dyn Fn(TaskProgress),
+    ) -> (Vec<(String, DeleteOutcome)>, WorkspaceResults) {
         let mut previews = self.workspaces.lock().unwrap();
         let approved = std::mem::take(&mut previews.with_session);
-        let outcomes = self.delete_with_progress(uids, backend, now, report);
+        let outcomes = self.delete_confirmed_with_progress(
+            uids,
+            permanent_filesystem_uids,
+            backend,
+            now,
+            report,
+        );
         let mut selected = Vec::new();
         let mut results = HashMap::new();
         for (uid, outcome) in &outcomes {

@@ -692,7 +692,7 @@ impl AgentAdapter for ClaudeAdapter {
         Mechanics {
             delete: "Moves the transcript, its sidecar files, its session folder (subagents, \
                      tool results), and what Claude Code keeps for it elsewhere (file history, \
-                     shell environment, tasks, debug log, temp folder) to the Trash. Claude Code \
+                     shell environment, tasks, debug log, temp folder) to the Trash by default. Claude Code \
                      has no per-session delete command. Subagents are only deleted along with \
                      their session. When a delete removes a project's last session, you can \
                      also run `claude purge -y <project>`, which permanently deletes the \

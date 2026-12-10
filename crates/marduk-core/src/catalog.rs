@@ -1,4 +1,5 @@
 use std::collections::HashMap;
+use std::path::PathBuf;
 use std::sync::Mutex;
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::time::{Duration, Instant, SystemTime};
@@ -6,7 +7,7 @@ use std::time::{Duration, Instant, SystemTime};
 use crate::adapter::{AgentAdapter, DeletePlan, ScanProgress};
 use crate::delete::{self, ArchiveOutcome, DeleteBackend, DeleteOutcome, PlannedDelete};
 use crate::resume::{ResumeLaunch, ResumeMode, ResumeTarget};
-use crate::session::Session;
+use crate::session::{Fingerprint, Session};
 
 mod workspaces;
 pub use workspaces::{OrphanWorkspace, WorkspaceResults};
@@ -111,7 +112,13 @@ pub struct Catalog {
     adapters: Vec<Box<dyn AgentAdapter>>,
     running_window: Duration,
     snapshot: Mutex<HashMap<String, (usize, Session)>>,
+    filesystem_previews: Mutex<HashMap<String, FilesystemDeletePreview>>,
     workspaces: Mutex<workspaces::WorkspacePreviews>,
+}
+
+struct FilesystemDeletePreview {
+    fingerprint: Fingerprint,
+    files: Vec<(PathBuf, PathBuf)>,
 }
 
 /// Unique per stored copy of a session, unlike `Session::key`, which two copies share.
@@ -156,6 +163,7 @@ impl Catalog {
             adapters,
             running_window,
             snapshot: Mutex::new(HashMap::new()),
+            filesystem_previews: Mutex::default(),
             workspaces: Mutex::default(),
         }
     }
@@ -505,6 +513,29 @@ impl Catalog {
                     }
                 })
                 .collect();
+        *self.filesystem_previews.lock().unwrap() = items
+            .iter()
+            .filter_map(|item| {
+                let session = item.session.as_ref()?;
+                let plan = item.result.as_ref().ok()?;
+                if plan.is_permanent() {
+                    return None;
+                }
+                let files = plan
+                    .files
+                    .iter()
+                    .map(|path| path.canonicalize().map(|resolved| (path.clone(), resolved)))
+                    .collect::<std::io::Result<_>>()
+                    .ok()?;
+                Some((
+                    item.uid.clone(),
+                    FilesystemDeletePreview {
+                        fingerprint: session.fingerprint,
+                        files,
+                    },
+                ))
+            })
+            .collect();
         drop(snapshot);
         self.preview_session_workspaces(&mut items);
         items
@@ -528,14 +559,44 @@ impl Catalog {
         now: SystemTime,
         report: &dyn Fn(TaskProgress),
     ) -> Vec<(String, DeleteOutcome)> {
+        self.delete_confirmed_with_progress(uids, &[], backend, now, report)
+    }
+
+    fn delete_confirmed_with_progress(
+        &self,
+        uids: &[String],
+        permanent_filesystem_uids: &[String],
+        backend: &dyn DeleteBackend,
+        now: SystemTime,
+        report: &dyn Fn(TaskProgress),
+    ) -> Vec<(String, DeleteOutcome)> {
         let mut snapshot = self.snapshot.lock().unwrap();
+        let mut previews = self.filesystem_previews.lock().unwrap();
         let progress = TaskCounter::start(uids.len(), report);
         uids.iter()
             .map(|uid| {
+                let preview = previews.remove(uid);
                 let outcome = match snapshot.get(uid) {
                     None => DeleteOutcome::Refused {
                         reason: not_found(),
                     },
+                    Some((index, session)) if permanent_filesystem_uids.contains(uid) => {
+                        match preview.filter(|preview| preview.fingerprint == session.fingerprint) {
+                            Some(preview) => delete::execute_with_confirmation(
+                                self.adapters[*index].as_ref(),
+                                session,
+                                backend,
+                                now,
+                                self.running_window,
+                                Some(&preview.files),
+                            ),
+                            None => DeleteOutcome::Refused {
+                                reason:
+                                    "Preview this session again before deleting it permanently."
+                                        .into(),
+                            },
+                        }
+                    }
                     Some((index, session)) => delete::execute(
                         self.adapters[*index].as_ref(),
                         session,
@@ -546,11 +607,15 @@ impl Catalog {
                 };
                 if matches!(
                     outcome,
-                    DeleteOutcome::Trashed { .. } | DeleteOutcome::DeletedByAgent { .. }
+                    DeleteOutcome::Trashed { .. }
+                        | DeleteOutcome::DeletedPermanently { .. }
+                        | DeleteOutcome::DeletedByAgent { .. }
                 ) {
                     snapshot.remove(uid);
                 }
-                if let DeleteOutcome::Trashed { files } = &outcome {
+                if let DeleteOutcome::Trashed { files }
+                | DeleteOutcome::DeletedPermanently { files } = &outcome
+                {
                     snapshot.retain(|_, (_, session)| {
                         !session.part_of_parent
                             || !files
@@ -707,7 +772,7 @@ fn descendants_warning(
                 "{agent_name} also deletes {count} subagent {sessions} that this session started."
             )
         } else {
-            format!("This also moves its {count} subagent {sessions} to the Trash.")
+            format!("This also removes its {count} subagent {sessions}.")
         }
     })
 }
@@ -1158,6 +1223,10 @@ mod tests {
         let project = config.path().join("projects").join("-w");
         let subagents = project.join(id).join("subagents");
         fs::create_dir_all(&subagents).unwrap();
+        let memory = project.join("memory");
+        fs::create_dir(&memory).unwrap();
+        let memory_file = memory.join("MEMORY.md");
+        fs::write(&memory_file, "Keep this memory").unwrap();
         let old =
             filetime::FileTime::from_system_time(SystemTime::now() - Duration::from_secs(3600));
         let parent = project.join(format!("{id}.jsonl"));
@@ -1205,13 +1274,25 @@ mod tests {
         let preview = catalog.preview(&[uid(main)], SystemTime::now());
         assert_eq!(
             preview[0].result.as_ref().unwrap().warning.as_deref(),
-            Some("This also moves its 1 subagent session to the Trash.")
+            Some("This also removes its 1 subagent session.")
         );
 
-        let outcome = catalog.delete(&[uid(main)], &RecordingTrash::default(), SystemTime::now());
-        assert!(matches!(outcome[0].1, DeleteOutcome::Trashed { .. }));
+        let uids = [uid(main)];
+        let (outcome, _) = catalog.delete_with_confirmed_files_and_workspaces(
+            &uids,
+            &uids,
+            &[],
+            &NoopTrash,
+            SystemTime::now(),
+            &|_| {},
+        );
+        assert!(matches!(
+            outcome[0].1,
+            DeleteOutcome::DeletedPermanently { .. }
+        ));
         assert!(!parent.exists());
         assert!(!subagents.exists());
+        assert_eq!(fs::read_to_string(memory_file).unwrap(), "Keep this memory");
         assert!(catalog.key_of(&uid(sub)).is_none());
         assert!(catalog.scan()[0].sessions.is_empty());
     }
@@ -1235,6 +1316,31 @@ mod tests {
         let session = &scans[0].sessions[0];
         let preview = catalog.preview(&[uid(session)], SystemTime::now());
         assert_eq!(&preview[0].result.as_ref().unwrap().files, &session.files);
+    }
+
+    #[test]
+    fn permanent_delete_requires_a_preview_and_refuses_changed_sessions() {
+        let (_root, catalog) = catalog_with_old_pi_session();
+        let scans = catalog.scan();
+        let session = &scans[0].sessions[0];
+        let uids = [uid(session)];
+        let now = SystemTime::now();
+        let delete =
+            || catalog.delete_confirmed_with_progress(&uids, &uids, &NoopTrash, now, &|_| {});
+
+        assert!(matches!(
+            &delete()[0].1,
+            DeleteOutcome::Refused { reason } if reason.contains("Preview")
+        ));
+        assert!(session.primary_file.exists());
+
+        assert!(catalog.preview(&uids, now)[0].result.is_ok());
+        fs::write(&session.primary_file, "changed").unwrap();
+        assert!(matches!(
+            &delete()[0].1,
+            DeleteOutcome::Refused { reason } if reason.contains("changed")
+        ));
+        assert!(session.primary_file.exists());
     }
 
     #[test]

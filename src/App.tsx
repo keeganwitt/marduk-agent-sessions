@@ -452,6 +452,7 @@ export default function App() {
     memoryFolders: string[],
     purges: ProjectPurge[],
     workspaceUids: string[],
+    permanentFilesystemUids: string[],
   ) => {
     setDeleting(true);
     const sessionSteps = uids.length + workspaceUids.length;
@@ -467,6 +468,7 @@ export default function App() {
         uids,
         (progress) => setDeleteProgress({ done: progress.done, total }),
         workspaceUids,
+        permanentFilesystemUids,
       );
       setDeleteProgress({ done: sessionSteps, total });
       const workspaces = outcome.flatMap((result) =>
@@ -488,8 +490,11 @@ export default function App() {
           )
           .map((r) => r.uid),
       );
-      const trashedPaths = outcome.flatMap((result) =>
-        result.status === "trashed" ? result.files : [],
+      const removedPaths = outcome.flatMap((result) =>
+        result.status === "trashed" ||
+        (result.status === "deleted" && result.command === undefined)
+          ? result.files
+          : [],
       );
       setScan(
         (current) =>
@@ -501,7 +506,7 @@ export default function App() {
               return (
                 !session.partOfParent ||
                 !transcript ||
-                !trashedPaths.some(
+                !removedPaths.some(
                   (path) =>
                     transcript.startsWith(`${path}/`) ||
                     transcript.startsWith(`${path}\\`),
@@ -940,8 +945,14 @@ export default function App() {
           purges={purgeOffers}
           busy={deleting}
           progress={deleteProgress}
-          onConfirm={(uids, folders, purges, workspaceUids) =>
-            void confirmDelete(uids, folders, purges, workspaceUids)
+          onConfirm={(uids, folders, purges, workspaceUids, permanentUids) =>
+            void confirmDelete(
+              uids,
+              folders,
+              purges,
+              workspaceUids,
+              permanentUids,
+            )
           }
           onCancel={() => setPreview(null)}
           onReveal={(path) => void reveal(path)}
