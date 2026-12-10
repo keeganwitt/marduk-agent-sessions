@@ -12,8 +12,6 @@ dist
 dist-ssr
 *.local
 
-.worktrees/
-
 # Editor directories and files
 .vscode/
 .idea/
@@ -29,3 +27,6 @@ dist-ssr
 /src-tauri/icons/ios/
 /.run/Install.run.xml
 /.run/Run.run.xml
+
+/.run/
+/.worktrees/
