@@ -9,6 +9,8 @@ import type {
   DeleteResult,
   FileDetail,
   Label,
+  LegacyDeleteResult,
+  LegacyFolder,
   MemoryStore,
   OrphanWorkspace,
   PreviewItem,
@@ -64,6 +66,21 @@ export function trashOrphanWorkspaces(
   threadIds: string[],
 ): Promise<Record<string, WorkspaceCleanup>> {
   return invoke("trash_orphan_workspaces", { threadIds });
+}
+
+export function previewLegacyData(): Promise<LegacyFolder[]> {
+  return invoke("preview_legacy_data");
+}
+
+export function deleteLegacyData(
+  ids: string[],
+  permanent: boolean,
+): Promise<LegacyDeleteResult[]> {
+  return invoke("delete_legacy_data", { ids, permanent });
+}
+
+export function revealLegacyFolder(path: string): Promise<void> {
+  return invoke("reveal_legacy_folder", { path });
 }
 
 export function toggleArchive(

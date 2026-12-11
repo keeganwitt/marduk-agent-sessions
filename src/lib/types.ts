@@ -90,6 +90,7 @@ export interface ScanResponse {
   agents: AgentSummary[];
   sessions: SessionRow[];
   homeDir: string;
+  legacyCount?: number;
 }
 
 export type MessageRole = "user" | "assistant" | "tool" | "context";
@@ -125,6 +126,23 @@ export interface OrphanWorkspace {
   threadId: string;
   folder: string;
 }
+
+export interface LegacyFolder {
+  id: string;
+  agent: string;
+  agentName: string;
+  folder: string;
+  sizeBytes: number;
+  fileCount: number;
+  lastModified: string | null;
+  running: boolean;
+}
+
+export type LegacyDeleteResult =
+  | { status: "trashed"; id: string; folder: string }
+  | { status: "deleted"; id: string; folder: string }
+  | { status: "refused"; id: string; message: string }
+  | { status: "failed"; id: string; message: string };
 
 export type WorkspaceCleanup =
   { status: "trashed" } | { status: "kept"; message: string };

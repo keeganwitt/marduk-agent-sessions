@@ -97,6 +97,11 @@ impl DemoHome {
                 "MARDUK_ANTIGRAVITY_CLI_DIR",
                 self.root.join(".gemini").join("antigravity-cli"),
             ),
+            (
+                "MARDUK_ANTIGRAVITY_IDE_DIR",
+                self.root.join(".gemini").join("antigravity-ide"),
+            ),
+            ("GEMINI_CLI_HOME", self.root.join(".gemini")),
             ("CLAUDE_CONFIG_DIR", self.root.join(".claude")),
             ("MARDUK_CLAUDE_DESKTOP_DIR", self.root.join("Claude")),
             ("CODEX_HOME", self.root.join(".codex")),
@@ -128,6 +133,7 @@ impl DemoHome {
         writer.vscode_chats()?;
         writer.jetbrains_sessions()?;
         writer.antigravity_sessions()?;
+        writer.legacy_data()?;
         writer.claude_memory()?;
         writer.codex_memory()?;
         writer.save_labels()
@@ -1481,6 +1487,26 @@ impl Writer<'_> {
         )
     }
 
+    fn legacy_data(&self) -> io::Result<()> {
+        let agy_ide = self.home.var("MARDUK_ANTIGRAVITY_IDE_DIR");
+        let agy_conv = agy_ide.join("conversations");
+        fs::create_dir_all(&agy_conv)?;
+        let agy_file = agy_conv.join(format!("{}.pb", uuid("antigravity-1-demo")));
+        fs::write(&agy_file, b"legacy encrypted conversation")?;
+        self.set_modified(&agy_file, 30 * DAY)?;
+
+        let gemini_tmp = self.home.var("GEMINI_CLI_HOME").join("tmp");
+        let gemini_chats = gemini_tmp.join("demo-web").join("chats");
+        fs::create_dir_all(&gemini_chats)?;
+        let gemini_file = gemini_chats.join("session-demo.jsonl");
+        fs::write(
+            &gemini_file,
+            "{\"$set\":{\"title\":\"Old Gemini CLI chat\"}}\n",
+        )?;
+        self.set_modified(&gemini_file, 20 * DAY)?;
+        Ok(())
+    }
+
     fn write_antigravity_session(
         &self,
         env_var: &str,
@@ -1952,7 +1978,7 @@ mod tests {
     use crate::agents::claude::ClaudeAdapter;
     use crate::agents::codex::CodexAdapter;
     use crate::agents::copilot::CopilotAdapter;
-    use crate::agents::jetbrains::{AiAssistantAdapter, AirAdapter};
+    use crate::agents::jetbrains::AirAdapter;
     use crate::agents::opencode::{self, OpenCodeAdapter};
     use crate::agents::pi::PiAdapter;
     use crate::session::Session;
@@ -1988,10 +2014,6 @@ mod tests {
             Box::new(crate::agents::vscode_chat::VsCodeChatAdapter::new(vec![
                 home.var("MARDUK_VSCODE_USER_DIR"),
             ])),
-            Box::new(AiAssistantAdapter::new(
-                home.var("MARDUK_JETBRAINS_CONFIG_DIR"),
-                home.root().to_path_buf(),
-            )),
             Box::new(AirAdapter::new(home.var("MARDUK_JETBRAINS_SYSTEM_DIR"))),
             Box::new(AntigravityAdapter::new(
                 &antigravity::ANTIGRAVITY,
@@ -2039,9 +2061,7 @@ mod tests {
                 assert!(!title.is_empty(), "{} {}", adapter.id(), session.id);
                 if adapter.id() != "kilo" {
                     assert!(
-                        !session.models.is_empty()
-                            || (adapter.id() == "jetbrains-ai-assistant"
-                                && session.agent_type.is_some()),
+                        !session.models.is_empty(),
                         "{} {title} has no model",
                         adapter.id()
                     );
@@ -2354,5 +2374,16 @@ mod tests {
                 .chars()
                 .all(|c| c.is_ascii_alphanumeric() || c == '_')
         );
+    }
+
+    #[test]
+    fn demo_home_includes_all_legacy_folders() {
+        let (_dir, home, _) = write_demo(false);
+        let scanner = crate::legacy::LegacyScanner::new(
+            home.var("MARDUK_ANTIGRAVITY_IDE_DIR"),
+            home.var("GEMINI_CLI_HOME"),
+            home.var("MARDUK_JETBRAINS_CONFIG_DIR"),
+        );
+        assert_eq!(scanner.count(), 3);
     }
 }

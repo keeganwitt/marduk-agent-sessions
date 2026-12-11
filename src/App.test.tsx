@@ -20,6 +20,9 @@ vi.mock("./lib/ipc", () => ({
   deleteSessions: vi.fn(),
   previewOrphanWorkspaces: vi.fn(),
   trashOrphanWorkspaces: vi.fn(),
+  previewLegacyData: vi.fn(),
+  deleteLegacyData: vi.fn(),
+  revealLegacyFolder: vi.fn(),
   toggleArchive: vi.fn(),
   revealSessionFile: vi.fn(),
   openProjectDir: vi.fn(),
@@ -420,6 +423,78 @@ describe("App", () => {
     expect(ipc.trashOrphanWorkspaces).toHaveBeenCalledWith(["two"]);
     expect(
       await within(dialog).findByText("Workspace moved to the Trash."),
+    ).toBeInTheDocument();
+  });
+
+  it("hides the legacy data button when no legacy folders are found", async () => {
+    scanSessions.mockResolvedValue({ ...scanOf(), legacyCount: 0 });
+    render(<App />);
+    await screen.findByRole("button", { name: "Orphaned Codex workspaces" });
+    expect(
+      screen.queryByRole("button", { name: /Legacy data/ }),
+    ).not.toBeInTheDocument();
+  });
+
+  it("shows legacy data when found and supports Trash and opt-in permanent delete", async () => {
+    const user = userEvent.setup();
+    scanSessions.mockResolvedValue({ ...scanOf(), legacyCount: 2 });
+    vi.mocked(ipc.previewLegacyData).mockResolvedValue([
+      {
+        id: "antigravity-ide",
+        agent: "antigravity-ide",
+        agentName: "Antigravity 1",
+        folder: "/home/me/.gemini/antigravity-ide",
+        sizeBytes: 2048,
+        fileCount: 3,
+        lastModified: "2026-10-01T00:00:00Z",
+        running: false,
+      },
+      {
+        id: "gemini-cli",
+        agent: "gemini-cli",
+        agentName: "Gemini CLI",
+        folder: "/home/me/.gemini/tmp",
+        sizeBytes: 4096,
+        fileCount: 5,
+        lastModified: "2026-10-05T00:00:00Z",
+        running: false,
+      },
+    ]);
+    vi.mocked(ipc.deleteLegacyData).mockResolvedValue([
+      {
+        status: "deleted",
+        id: "antigravity-ide",
+        folder: "/home/me/.gemini/antigravity-ide",
+      },
+    ]);
+    render(<App />);
+    await user.click(
+      await screen.findByRole("button", { name: "Legacy data (2)" }),
+    );
+    const dialog = await screen.findByRole("dialog");
+    const choice = await within(dialog).findByRole("checkbox", {
+      name: /Antigravity 1/,
+    });
+    const permanent = within(dialog).getByRole("checkbox", {
+      name: "Delete selected folders permanently",
+    });
+    const confirm = within(dialog).getByRole("button", {
+      name: "Move to Trash",
+    });
+    expect(confirm).toBeDisabled();
+    await user.click(choice);
+    expect(confirm).toBeEnabled();
+    await user.click(permanent);
+    const confirmPermanent = within(dialog).getByRole("button", {
+      name: "Delete permanently",
+    });
+    await user.click(confirmPermanent);
+    expect(ipc.deleteLegacyData).toHaveBeenCalledWith(
+      ["antigravity-ide"],
+      true,
+    );
+    expect(
+      await within(dialog).findByText("Folder permanently deleted."),
     ).toBeInTheDocument();
   });
 

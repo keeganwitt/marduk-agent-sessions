@@ -2,6 +2,7 @@ use std::path::PathBuf;
 use std::time::SystemTime;
 
 use marduk_core::catalog::{self, AgentScan, Catalog, Preview, ScanStatus};
+use marduk_core::legacy::{LegacyDeleteOutcome, LegacyFolder};
 use marduk_core::{ArchiveOutcome, DeleteOutcome, DeletePlan, Message, Role, Session, Transcript};
 use serde::Serialize;
 
@@ -169,6 +170,7 @@ pub struct ScanResponse {
     pub agents: Vec<AgentSummary>,
     pub sessions: Vec<SessionRow>,
     pub home_dir: String,
+    pub legacy_count: usize,
 }
 
 #[derive(Serialize, Debug, PartialEq)]
@@ -216,6 +218,61 @@ pub struct PreviewItem {
 pub struct OrphanWorkspaceDto {
     pub thread_id: String,
     pub folder: String,
+}
+
+#[derive(Serialize, Debug, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct LegacyFolderDto {
+    pub id: String,
+    pub agent: &'static str,
+    pub agent_name: &'static str,
+    pub folder: String,
+    pub size_bytes: u64,
+    pub file_count: usize,
+    pub last_modified: Option<String>,
+    pub running: bool,
+}
+
+impl From<LegacyFolder> for LegacyFolderDto {
+    fn from(item: LegacyFolder) -> Self {
+        Self {
+            id: item.id,
+            agent: item.agent,
+            agent_name: item.agent_name,
+            folder: item.folder.to_string_lossy().into_owned(),
+            size_bytes: item.size_bytes,
+            file_count: item.file_count,
+            last_modified: item.last_modified.map(|time| time.to_rfc3339()),
+            running: item.running,
+        }
+    }
+}
+
+#[derive(Serialize, Debug, PartialEq)]
+#[serde(rename_all = "camelCase", tag = "status")]
+pub enum LegacyDeleteResult {
+    Trashed { id: String, folder: String },
+    Deleted { id: String, folder: String },
+    Refused { id: String, message: String },
+    Failed { id: String, message: String },
+}
+
+pub fn legacy_delete_result(id: String, outcome: LegacyDeleteOutcome) -> LegacyDeleteResult {
+    match outcome {
+        LegacyDeleteOutcome::Trashed { folder } => LegacyDeleteResult::Trashed {
+            id,
+            folder: folder.to_string_lossy().into_owned(),
+        },
+        LegacyDeleteOutcome::DeletedPermanently { folder } => LegacyDeleteResult::Deleted {
+            id,
+            folder: folder.to_string_lossy().into_owned(),
+        },
+        LegacyDeleteOutcome::Refused { reason } => LegacyDeleteResult::Refused {
+            id,
+            message: reason,
+        },
+        LegacyDeleteOutcome::Failed { error } => LegacyDeleteResult::Failed { id, message: error },
+    }
 }
 
 #[derive(Serialize, Debug, PartialEq)]
@@ -352,6 +409,7 @@ pub fn scan_response(catalog: &Catalog, scans: Vec<AgentScan>, now: SystemTime) 
         agents,
         sessions,
         home_dir: marduk_core::home_dir().to_string_lossy().into_owned(),
+        legacy_count: catalog.legacy_count(),
     }
 }
 
@@ -771,6 +829,7 @@ mod tests {
             }],
             sessions: vec![row("codex", "a", None), row("codex", "b", None)],
             home_dir: String::new(),
+            legacy_count: 0,
         };
 
         attach_labels(&mut response, &labels, now).unwrap();

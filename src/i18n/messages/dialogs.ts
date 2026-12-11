@@ -65,6 +65,29 @@ export const dialogs = defineMessages(
       "{agent} keeps all sessions in one shared database, so this session has no files of its own. Deleting it removes its rows through {agent}'s own command; the database file stays.",
     "dialogs.files.missing": "missing",
     "dialogs.files.showInFolder": "Show in folder",
+    "dialogs.legacy.button": "Legacy data ({count})",
+    "dialogs.legacy.title": "Legacy agent data",
+    "dialogs.legacy.note":
+      "These folders belong to retired or unmaintained agents and are hidden from the session table. Select the folders you want to remove, including their contents.",
+    "dialogs.legacy.empty": "No legacy agent folders were found.",
+    "dialogs.legacy.meta": {
+      one: "{size} · {count} file",
+      other: "{size} · {count} files",
+    },
+    "dialogs.legacy.running":
+      "Modified recently — wait a few minutes before deleting.",
+    "dialogs.legacy.permanentChoice": "Delete selected folders permanently",
+    "dialogs.legacy.permanentWarning":
+      "The selected folders and all of their contents will be permanently deleted. This can’t be undone.",
+    "dialogs.legacy.trashed": "Folder moved to the Trash.",
+    "dialogs.legacy.deleted": "Folder permanently deleted.",
+    "dialogs.legacy.kept": "Folder kept. {reason}",
+    "dialogs.legacy.reason.antigravity-ide":
+      "Antigravity 2 migrated these conversations into ~/.gemini/antigravity and no longer reads this folder.",
+    "dialogs.legacy.reason.gemini-cli":
+      "Gemini CLI consumer access ended in June 2026. Only remove this if you no longer use Gemini CLI with Enterprise or a paid API key.",
+    "dialogs.legacy.reason.jetbrains-ai-assistant":
+      "JetBrains AI Assistant is being replaced by JetBrains Air. Only the event log folder is removed; IDE workspace XML files are left untouched.",
   },
   {
     es: {
@@ -132,6 +155,31 @@ export const dialogs = defineMessages(
         "{agent} guarda todas las sesiones en una base de datos compartida, así que esta sesión no tiene archivos propios. Al eliminarla, sus filas se borran con el propio comando de {agent}; el archivo de la base de datos se conserva.",
       "dialogs.files.missing": "no existe",
       "dialogs.files.showInFolder": "Mostrar en la carpeta",
+      "dialogs.legacy.button": "Datos heredados ({count})",
+      "dialogs.legacy.title": "Datos de agentes heredados",
+      "dialogs.legacy.note":
+        "Estas carpetas pertenecen a agentes retirados o sin mantenimiento y no se muestran en la tabla de sesiones. Selecciona las carpetas que quieras eliminar con su contenido.",
+      "dialogs.legacy.empty":
+        "No se encontraron carpetas de agentes heredados.",
+      "dialogs.legacy.meta": {
+        one: "{size} · {count} archivo",
+        other: "{size} · {count} archivos",
+      },
+      "dialogs.legacy.running":
+        "Modificada hace poco — espera unos minutos antes de eliminarla.",
+      "dialogs.legacy.permanentChoice":
+        "Eliminar permanentemente las carpetas seleccionadas",
+      "dialogs.legacy.permanentWarning":
+        "Las carpetas seleccionadas y todo su contenido se eliminarán permanentemente. Esta acción no se puede deshacer.",
+      "dialogs.legacy.trashed": "Carpeta movida a la papelera.",
+      "dialogs.legacy.deleted": "Carpeta eliminada permanentemente.",
+      "dialogs.legacy.kept": "Se conservó la carpeta. {reason}",
+      "dialogs.legacy.reason.antigravity-ide":
+        "Antigravity 2 migró estas conversaciones a ~/.gemini/antigravity y ya no lee esta carpeta.",
+      "dialogs.legacy.reason.gemini-cli":
+        "El acceso de consumo a Gemini CLI terminó en junio de 2026. Elimínala solo si ya no usas Gemini CLI con Enterprise o una clave de API de pago.",
+      "dialogs.legacy.reason.jetbrains-ai-assistant":
+        "JetBrains AI Assistant está siendo reemplazado por JetBrains Air. Solo se elimina la carpeta de registros de eventos; los archivos XML del espacio de trabajo del IDE no se tocan.",
     },
     "pt-BR": {
       "dialogs.cancel": "Cancelar",
@@ -198,6 +246,30 @@ export const dialogs = defineMessages(
         "O {agent} guarda todas as sessões em um único banco de dados compartilhado, então esta sessão não tem arquivos próprios. Excluí-la remove as linhas dela pelo próprio comando do {agent}; o arquivo do banco de dados continua.",
       "dialogs.files.missing": "ausente",
       "dialogs.files.showInFolder": "Mostrar na pasta",
+      "dialogs.legacy.button": "Dados legados ({count})",
+      "dialogs.legacy.title": "Dados de agentes legados",
+      "dialogs.legacy.note":
+        "Estas pastas pertencem a agentes descontinuados ou sem manutenção e ficam ocultas na tabela de sessões. Selecione as pastas que deseja remover, incluindo seu conteúdo.",
+      "dialogs.legacy.empty": "Nenhuma pasta de agente legado foi encontrada.",
+      "dialogs.legacy.meta": {
+        one: "{size} · {count} arquivo",
+        other: "{size} · {count} arquivos",
+      },
+      "dialogs.legacy.running":
+        "Modificada recentemente — aguarde alguns minutos antes de excluir.",
+      "dialogs.legacy.permanentChoice":
+        "Excluir permanentemente as pastas selecionadas",
+      "dialogs.legacy.permanentWarning":
+        "As pastas selecionadas e todo o seu conteúdo serão excluídos permanentemente. Isso não pode ser desfeito.",
+      "dialogs.legacy.trashed": "Pasta movida para a Lixeira.",
+      "dialogs.legacy.deleted": "Pasta excluída permanentemente.",
+      "dialogs.legacy.kept": "Pasta mantida. {reason}",
+      "dialogs.legacy.reason.antigravity-ide":
+        "O Antigravity 2 migrou essas conversas para ~/.gemini/antigravity e não lê mais esta pasta.",
+      "dialogs.legacy.reason.gemini-cli":
+        "O acesso de consumidor ao Gemini CLI terminou em junho de 2026. Remova apenas se não usar mais o Gemini CLI com Enterprise ou uma chave de API paga.",
+      "dialogs.legacy.reason.jetbrains-ai-assistant":
+        "O JetBrains AI Assistant está sendo substituído pelo JetBrains Air. Apenas a pasta de logs de eventos é removida; os arquivos XML do workspace da IDE permanecem intactos.",
     },
     fr: {
       "dialogs.cancel": "Annuler",
@@ -264,6 +336,30 @@ export const dialogs = defineMessages(
         "{agent} conserve toutes les sessions dans une seule base de données partagée : cette session n'a donc pas de fichiers propres. La supprimer efface ses lignes via la commande de {agent} lui-même ; le fichier de la base de données reste.",
       "dialogs.files.missing": "introuvable",
       "dialogs.files.showInFolder": "Afficher dans le dossier",
+      "dialogs.legacy.button": "Données obsolètes ({count})",
+      "dialogs.legacy.title": "Données d’agents obsolètes",
+      "dialogs.legacy.note":
+        "Ces dossiers appartiennent à des agents retirés ou non maintenus et sont masqués du tableau des sessions. Sélectionnez les dossiers à supprimer, avec leur contenu.",
+      "dialogs.legacy.empty": "Aucun dossier d’agent obsolète n’a été trouvé.",
+      "dialogs.legacy.meta": {
+        one: "{size} · {count} fichier",
+        other: "{size} · {count} fichiers",
+      },
+      "dialogs.legacy.running":
+        "Modifié récemment — attendez quelques minutes avant de supprimer.",
+      "dialogs.legacy.permanentChoice":
+        "Supprimer définitivement les dossiers sélectionnés",
+      "dialogs.legacy.permanentWarning":
+        "Les dossiers sélectionnés et tout leur contenu seront supprimés définitivement. Cette action est irréversible.",
+      "dialogs.legacy.trashed": "Dossier déplacé vers la Corbeille.",
+      "dialogs.legacy.deleted": "Dossier supprimé définitivement.",
+      "dialogs.legacy.kept": "Dossier conservé. {reason}",
+      "dialogs.legacy.reason.antigravity-ide":
+        "Antigravity 2 a migré ces conversations vers ~/.gemini/antigravity et ne lit plus ce dossier.",
+      "dialogs.legacy.reason.gemini-cli":
+        "L’accès grand public à Gemini CLI a pris fin en juin 2026. Ne supprimez ce dossier que si vous n’utilisez plus Gemini CLI avec Enterprise ou une clé API payante.",
+      "dialogs.legacy.reason.jetbrains-ai-assistant":
+        "JetBrains AI Assistant est remplacé par JetBrains Air. Seul le dossier des journaux d’événements est supprimé ; les fichiers XML d’espace de travail de l’IDE ne sont pas modifiés.",
     },
     de: {
       "dialogs.cancel": "Abbrechen",
@@ -331,6 +427,29 @@ export const dialogs = defineMessages(
         "{agent} speichert alle Sitzungen in einer gemeinsamen Datenbank, daher hat diese Sitzung keine eigenen Dateien. Beim Löschen werden ihre Zeilen mit dem eigenen Befehl von {agent} entfernt; die Datenbankdatei bleibt erhalten.",
       "dialogs.files.missing": "fehlt",
       "dialogs.files.showInFolder": "Im Ordner anzeigen",
+      "dialogs.legacy.button": "Altdaten ({count})",
+      "dialogs.legacy.title": "Altdaten früherer Agenten",
+      "dialogs.legacy.note":
+        "Diese Ordner stammen von eingestellten oder nicht mehr gepflegten Agenten und werden in der Sitzungstabelle ausgeblendet. Wähle die Ordner aus, die samt Inhalt entfernt werden sollen.",
+      "dialogs.legacy.empty": "Es wurden keine Altdaten-Ordner gefunden.",
+      "dialogs.legacy.meta": {
+        one: "{size} · {count} Datei",
+        other: "{size} · {count} Dateien",
+      },
+      "dialogs.legacy.running":
+        "Vor Kurzem geändert — warte einige Minuten vor dem Löschen.",
+      "dialogs.legacy.permanentChoice": "Ausgewählte Ordner endgültig löschen",
+      "dialogs.legacy.permanentWarning":
+        "Die ausgewählten Ordner und ihr gesamter Inhalt werden endgültig gelöscht. Dies kann nicht rückgängig gemacht werden.",
+      "dialogs.legacy.trashed": "Ordner in den Papierkorb verschoben.",
+      "dialogs.legacy.deleted": "Ordner endgültig gelöscht.",
+      "dialogs.legacy.kept": "Ordner behalten. {reason}",
+      "dialogs.legacy.reason.antigravity-ide":
+        "Antigravity 2 hat diese Unterhaltungen nach ~/.gemini/antigravity migriert und liest diesen Ordner nicht mehr.",
+      "dialogs.legacy.reason.gemini-cli":
+        "Der Endnutzerzugang für Gemini CLI endete im Juni 2026. Entferne diesen Ordner nur, wenn du Gemini CLI nicht mehr mit Enterprise oder einem kostenpflichtigen API-Schlüssel nutzt.",
+      "dialogs.legacy.reason.jetbrains-ai-assistant":
+        "JetBrains AI Assistant wird durch JetBrains Air ersetzt. Nur der Ereignisprotokoll-Ordner wird entfernt; IDE-Workspace-XML-Dateien bleiben unangetastet.",
     },
     ja: {
       "dialogs.cancel": "キャンセル",
@@ -390,6 +509,29 @@ export const dialogs = defineMessages(
         "{agent} はすべてのセッションを 1 つの共有データベースに保存するため、このセッション自体のファイルはありません。削除すると {agent} 自身のコマンドでその行が削除されます。データベースファイルは残ります。",
       "dialogs.files.missing": "見つかりません",
       "dialogs.files.showInFolder": "フォルダで表示",
+      "dialogs.legacy.button": "旧データ ({count})",
+      "dialogs.legacy.title": "旧エージェントのデータ",
+      "dialogs.legacy.note":
+        "これらのフォルダは終了または保守されていないエージェントのもので、セッション一覧には表示されません。中身ごと削除するフォルダを選択してください。",
+      "dialogs.legacy.empty":
+        "旧エージェントのフォルダは見つかりませんでした。",
+      "dialogs.legacy.meta": {
+        other: "{size} · {count} 件のファイル",
+      },
+      "dialogs.legacy.running":
+        "最近変更されました — 削除する前に数分お待ちください。",
+      "dialogs.legacy.permanentChoice": "選択したフォルダを完全に削除する",
+      "dialogs.legacy.permanentWarning":
+        "選択したフォルダとその中身はすべて完全に削除されます。この操作は元に戻せません。",
+      "dialogs.legacy.trashed": "フォルダをゴミ箱に移動しました。",
+      "dialogs.legacy.deleted": "フォルダを完全に削除しました。",
+      "dialogs.legacy.kept": "フォルダを残しました。{reason}",
+      "dialogs.legacy.reason.antigravity-ide":
+        "Antigravity 2 はこれらの会話を ~/.gemini/antigravity に移行済みで、このフォルダは読み込まれません。",
+      "dialogs.legacy.reason.gemini-cli":
+        "Gemini CLI の一般向け提供は 2026 年 6 月に終了しました。Enterprise や有料 API キーで Gemini CLI を使っていない場合のみ削除してください。",
+      "dialogs.legacy.reason.jetbrains-ai-assistant":
+        "JetBrains AI Assistant は JetBrains Air に置き換えられます。イベントログのフォルダのみが削除され、IDE のワークスペース XML ファイルは変更されません。",
     },
     ko: {
       "dialogs.cancel": "취소",
@@ -448,6 +590,28 @@ export const dialogs = defineMessages(
         "{agent}는 모든 세션을 하나의 공유 데이터베이스에 보관하므로 이 세션에는 자체 파일이 없습니다. 삭제하면 {agent} 자체 명령으로 해당 행이 제거되며, 데이터베이스 파일은 남습니다.",
       "dialogs.files.missing": "없음",
       "dialogs.files.showInFolder": "폴더에서 보기",
+      "dialogs.legacy.button": "이전 데이터 ({count})",
+      "dialogs.legacy.title": "이전 에이전트 데이터",
+      "dialogs.legacy.note":
+        "이 폴더들은 지원이 종료되거나 유지되지 않는 에이전트의 데이터이며 세션 표에 표시되지 않습니다. 내용물과 함께 제거할 폴더를 선택하세요.",
+      "dialogs.legacy.empty": "이전 에이전트 폴더를 찾지 못했습니다.",
+      "dialogs.legacy.meta": {
+        other: "{size} · 파일 {count}개",
+      },
+      "dialogs.legacy.running":
+        "최근에 수정되었습니다 — 삭제하기 전에 몇 분 기다리세요.",
+      "dialogs.legacy.permanentChoice": "선택한 폴더를 영구 삭제",
+      "dialogs.legacy.permanentWarning":
+        "선택한 폴더와 그 안의 모든 내용이 영구적으로 삭제됩니다. 되돌릴 수 없습니다.",
+      "dialogs.legacy.trashed": "폴더를 휴지통으로 옮겼습니다.",
+      "dialogs.legacy.deleted": "폴더를 영구 삭제했습니다.",
+      "dialogs.legacy.kept": "폴더를 유지했습니다. {reason}",
+      "dialogs.legacy.reason.antigravity-ide":
+        "Antigravity 2가 이 대화를 ~/.gemini/antigravity로 이전했으며 더 이상 이 폴더를 읽지 않습니다.",
+      "dialogs.legacy.reason.gemini-cli":
+        "Gemini CLI 일반 사용자 지원은 2026년 6월에 종료되었습니다. Enterprise 또는 유료 API 키로 더 이상 사용하지 않는 경우에만 제거하세요.",
+      "dialogs.legacy.reason.jetbrains-ai-assistant":
+        "JetBrains AI Assistant는 JetBrains Air로 대체되고 있습니다. 이벤트 로그 폴더만 제거되며 IDE 작업 공간 XML 파일은 그대로 유지됩니다.",
     },
     "zh-Hans": {
       "dialogs.cancel": "取消",
@@ -502,6 +666,27 @@ export const dialogs = defineMessages(
         "{agent} 将所有会话保存在一个共享数据库中，因此此会话没有自己的文件。删除它会通过 {agent} 自己的命令移除其数据行；数据库文件会保留。",
       "dialogs.files.missing": "缺失",
       "dialogs.files.showInFolder": "在文件夹中显示",
+      "dialogs.legacy.button": "旧版数据 ({count})",
+      "dialogs.legacy.title": "旧版代理数据",
+      "dialogs.legacy.note":
+        "这些文件夹属于已退役或不再维护的代理，不会显示在会话表中。请选择要连同其内容一起删除的文件夹。",
+      "dialogs.legacy.empty": "未找到旧版代理文件夹。",
+      "dialogs.legacy.meta": {
+        other: "{size} · {count} 个文件",
+      },
+      "dialogs.legacy.running": "最近刚修改过 — 请等待几分钟后再删除。",
+      "dialogs.legacy.permanentChoice": "永久删除所选文件夹",
+      "dialogs.legacy.permanentWarning":
+        "所选文件夹及其全部内容将被永久删除，无法撤销。",
+      "dialogs.legacy.trashed": "文件夹已移至废纸篓。",
+      "dialogs.legacy.deleted": "文件夹已永久删除。",
+      "dialogs.legacy.kept": "已保留文件夹。{reason}",
+      "dialogs.legacy.reason.antigravity-ide":
+        "Antigravity 2 已将这些对话迁移到 ~/.gemini/antigravity，不再读取此文件夹。",
+      "dialogs.legacy.reason.gemini-cli":
+        "Gemini CLI 的个人访问已于 2026 年 6 月结束。仅当您不再通过 Enterprise 或付费 API 密钥使用 Gemini CLI 时才应删除。",
+      "dialogs.legacy.reason.jetbrains-ai-assistant":
+        "JetBrains AI Assistant 正被 JetBrains Air 取代。此处仅删除事件日志文件夹，不会改动 IDE 工作区 XML 文件。",
     },
     ru: {
       "dialogs.cancel": "Отмена",
@@ -577,6 +762,31 @@ export const dialogs = defineMessages(
         "{agent} хранит все сессии в одной общей базе данных, поэтому у этой сессии нет собственных файлов. При удалении её строки удаляются собственной командой {agent}; файл базы данных остаётся.",
       "dialogs.files.missing": "отсутствует",
       "dialogs.files.showInFolder": "Показать в папке",
+      "dialogs.legacy.button": "Устаревшие данные ({count})",
+      "dialogs.legacy.title": "Данные устаревших агентов",
+      "dialogs.legacy.note":
+        "Эти папки принадлежат закрытым или неподдерживаемым агентам и скрыты из таблицы сеансов. Выберите папки, которые хотите удалить вместе с их содержимым.",
+      "dialogs.legacy.empty": "Папки устаревших агентов не найдены.",
+      "dialogs.legacy.meta": {
+        one: "{size} · {count} файл",
+        few: "{size} · {count} файла",
+        many: "{size} · {count} файлов",
+        other: "{size} · {count} файла",
+      },
+      "dialogs.legacy.running":
+        "Недавно изменялась — подождите несколько минут перед удалением.",
+      "dialogs.legacy.permanentChoice": "Удалить выбранные папки навсегда",
+      "dialogs.legacy.permanentWarning":
+        "Выбранные папки и всё их содержимое будут удалены навсегда. Это действие нельзя отменить.",
+      "dialogs.legacy.trashed": "Папка перемещена в корзину.",
+      "dialogs.legacy.deleted": "Папка удалена навсегда.",
+      "dialogs.legacy.kept": "Папка сохранена. {reason}",
+      "dialogs.legacy.reason.antigravity-ide":
+        "Antigravity 2 перенёс эти диалоги в ~/.gemini/antigravity и больше не читает эту папку.",
+      "dialogs.legacy.reason.gemini-cli":
+        "Потребительский доступ к Gemini CLI закрылся в июне 2026 года. Удаляйте только если больше не пользуетесь Gemini CLI через Enterprise или платный API-ключ.",
+      "dialogs.legacy.reason.jetbrains-ai-assistant":
+        "JetBrains AI Assistant заменяется на JetBrains Air. Удаляется только папка журнала событий; XML-файлы рабочего пространства IDE не затрагиваются.",
     },
   },
 );

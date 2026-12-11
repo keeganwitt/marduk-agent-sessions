@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { DeleteDialog } from "./components/DeleteDialog";
 import { FilesDialog } from "./components/FilesDialog";
 import { HelpDialog } from "./components/HelpDialog";
+import { LegacyDataDialog } from "./components/LegacyDataDialog";
 import { MemoryView } from "./components/MemoryView";
 import { OrphanWorkspacesDialog } from "./components/OrphanWorkspacesDialog";
 import { LabelMenu } from "./components/LabelMenu";
@@ -243,6 +244,7 @@ export default function App() {
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [helpOpen, setHelpOpen] = useState(false);
   const [orphanOpen, setOrphanOpen] = useState(false);
+  const [legacyOpen, setLegacyOpen] = useState(false);
   const [labels, setLabels] = useState<Label[]>([]);
   const [labelMenuOpen, setLabelMenuOpen] = useState(false);
   const [columns, setColumns] = useState<ColumnPrefs>(loadColumnPrefs);
@@ -779,6 +781,16 @@ export default function App() {
           />
         )}
         <div className="app-actions">
+          {scan && view === "sessions" && (scan.legacyCount ?? 0) > 0 && (
+            <button
+              type="button"
+              className="quiet"
+              disabled={busy}
+              onClick={() => setLegacyOpen(true)}
+            >
+              {t("dialogs.legacy.button", { count: scan.legacyCount ?? 0 })}
+            </button>
+          )}
           {scan && view === "sessions" && (
             <button
               type="button"
@@ -902,6 +914,15 @@ export default function App() {
 
       {orphanOpen && (
         <OrphanWorkspacesDialog onClose={() => setOrphanOpen(false)} />
+      )}
+      {legacyOpen && (
+        <LegacyDataDialog
+          homeDir={scan?.homeDir ?? ""}
+          onClose={(changed) => {
+            setLegacyOpen(false);
+            if (changed) void rescan();
+          }}
+        />
       )}
       {helpOpen && (
         <HelpDialog

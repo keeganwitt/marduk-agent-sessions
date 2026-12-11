@@ -22,9 +22,9 @@ The sessions come from `crates/marduk-core/src/demo.rs`, which writes each agent
 - **Kilo:** a SQLite database with OpenCode's older `session`/`message`/`part` tables.
 - **Copilot Chat (VS Code):** a `.json` chat and a `.jsonl` change-log chat in `vscode/User/workspaceStorage/`.
 - **Pi:** JSONL session trees in `.pi/agent/sessions/`, each with a reply the user rewound past, which Marduk should hide.
-- **JetBrains AI Assistant:** an IntelliJ workspace with an agent chat and its `aia-task-history` event log.
 - **JetBrains Air:** an archived IntelliJ session with a local event journal under `acp/projects/`.
 - **Antigravity and Antigravity CLI:** one SQLite session each in `.gemini/antigravity/` and `.gemini/antigravity-cli/` with its summary index, annotation and JSONL transcript.
+- **Legacy agent data:** leftover folders for Antigravity 1 (`.gemini/antigravity-ide/`), Gemini CLI (`.gemini/tmp/`), and JetBrains AI Assistant (`jetbrains/config/IntelliJIdea2026.3/aia-task-history/`), hidden from the session table and removable via the Legacy data dialog.
 - **Labels:** five labels applied to eight sessions, in `marduk/labels.db`.
 - **Memory:** Claude Code memory for four projects (healthy, a memory missing from its index, a deleted project, an empty folder), and a Codex memory store with memories turned on.
 
@@ -49,6 +49,8 @@ The demo sets these variables for Marduk (and for any agent CLI that Marduk runs
 | `MARDUK_JETBRAINS_SYSTEM_DIR` | `jetbrains/system`                  |
 | `MARDUK_ANTIGRAVITY_DIR`      | `.gemini/antigravity`               |
 | `MARDUK_ANTIGRAVITY_CLI_DIR`  | `.gemini/antigravity-cli`           |
+| `MARDUK_ANTIGRAVITY_IDE_DIR`  | `.gemini/antigravity-ide`           |
+| `GEMINI_CLI_HOME`             | `.gemini`                           |
 | `XDG_DATA_HOME`               | `.local/share` (OpenCode and Kilo)  |
 | `OPENCODE_DB`                 | `.local/share/opencode/opencode.db` |
 | `KILO_DB`                     | `.local/share/kilo/kilo.db`         |

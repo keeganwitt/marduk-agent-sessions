@@ -5,6 +5,7 @@ use std::time::{Duration, Instant, SystemTime};
 
 use crate::adapter::{AgentAdapter, DeletePlan, ScanProgress};
 use crate::delete::{self, ArchiveOutcome, DeleteBackend, DeleteOutcome, PlannedDelete};
+use crate::legacy::{LegacyDeleteOutcome, LegacyFolder, LegacyScanner, LegacyState};
 use crate::resume::{ResumeLaunch, ResumeMode, ResumeTarget};
 use crate::session::{Fingerprint, Session};
 
@@ -113,6 +114,8 @@ pub struct Catalog {
     snapshot: Mutex<HashMap<String, (usize, Session)>>,
     filesystem_previews: Mutex<HashMap<String, FilesystemDeletePreview>>,
     workspaces: Mutex<workspaces::WorkspacePreviews>,
+    legacy_scanner: LegacyScanner,
+    legacy: Mutex<LegacyState>,
 }
 
 struct FilesystemDeletePreview {
@@ -164,7 +167,42 @@ impl Catalog {
             snapshot: Mutex::new(HashMap::new()),
             filesystem_previews: Mutex::default(),
             workspaces: Mutex::default(),
+            legacy_scanner: LegacyScanner::from_env(),
+            legacy: Mutex::default(),
         }
+    }
+
+    pub fn with_legacy_scanner(mut self, scanner: LegacyScanner) -> Self {
+        self.legacy_scanner = scanner;
+        self
+    }
+
+    pub fn legacy_count(&self) -> usize {
+        self.legacy_scanner.count()
+    }
+
+    pub fn preview_legacy_data(&self, now: SystemTime) -> Vec<LegacyFolder> {
+        self.legacy
+            .lock()
+            .unwrap()
+            .preview(&self.legacy_scanner, now, self.running_window)
+    }
+
+    pub fn delete_legacy_data(
+        &self,
+        ids: &[String],
+        permanent: bool,
+        backend: &dyn DeleteBackend,
+        now: SystemTime,
+    ) -> Vec<(String, LegacyDeleteOutcome)> {
+        self.legacy
+            .lock()
+            .unwrap()
+            .delete(ids, permanent, backend, now, self.running_window)
+    }
+
+    pub fn owns_legacy_path(&self, path: &std::path::Path) -> bool {
+        self.legacy.lock().unwrap().owns_path(path)
     }
 
     pub fn running_window(&self) -> Duration {
