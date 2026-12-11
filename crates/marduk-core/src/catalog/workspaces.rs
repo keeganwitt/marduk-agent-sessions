@@ -124,6 +124,26 @@ impl Catalog {
         (outcomes, results)
     }
 
+    pub fn orphan_workspace_count(&self, now: SystemTime) -> usize {
+        let Some(adapter) = self.workspace_adapter() else {
+            return 0;
+        };
+        let Ok(mut workspaces) = adapter.chat_workspaces() else {
+            return 0;
+        };
+        workspaces.retain(|workspace| self.is_old_workspace(workspace, now));
+        if workspaces.is_empty() {
+            return 0;
+        }
+        let Ok(unused) = adapter.unused_chat_workspaces(&workspaces) else {
+            return 0;
+        };
+        workspaces
+            .iter()
+            .filter(|workspace| unused.contains(&workspace.thread_id))
+            .count()
+    }
+
     pub fn preview_orphan_workspaces(
         &self,
         now: SystemTime,

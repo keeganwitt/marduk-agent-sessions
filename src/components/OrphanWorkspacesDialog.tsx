@@ -3,7 +3,11 @@ import { useI18n } from "../i18n/context";
 import { previewOrphanWorkspaces, trashOrphanWorkspaces } from "../lib/ipc";
 import type { OrphanWorkspace, WorkspaceCleanup } from "../lib/types";
 
-export function OrphanWorkspacesDialog({ onClose }: { onClose: () => void }) {
+export function OrphanWorkspacesDialog({
+  onClose,
+}: {
+  onClose: (changed: boolean) => void;
+}) {
   const { t } = useI18n();
   const [workspaces, setWorkspaces] = useState<OrphanWorkspace[] | null>(null);
   const [selected, setSelected] = useState<ReadonlySet<string>>(new Set());
@@ -13,6 +17,7 @@ export function OrphanWorkspacesDialog({ onClose }: { onClose: () => void }) {
   > | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [changed, setChanged] = useState(false);
 
   useEffect(() => {
     let active = true;
@@ -33,7 +38,11 @@ export function OrphanWorkspacesDialog({ onClose }: { onClose: () => void }) {
     setBusy(true);
     setError(null);
     try {
-      setResults(await trashOrphanWorkspaces([...selected]));
+      const outcomes = await trashOrphanWorkspaces([...selected]);
+      setResults(outcomes);
+      if (Object.values(outcomes).some((item) => item.status === "trashed")) {
+        setChanged(true);
+      }
     } catch (caught) {
       setError(String(caught));
     } finally {
@@ -94,7 +103,11 @@ export function OrphanWorkspacesDialog({ onClose }: { onClose: () => void }) {
           )}
         </div>
         <div className="actions">
-          <button type="button" onClick={onClose} disabled={busy}>
+          <button
+            type="button"
+            onClick={() => onClose(changed)}
+            disabled={busy}
+          >
             {t("dialogs.close")}
           </button>
           {results === null && !!workspaces?.length && (

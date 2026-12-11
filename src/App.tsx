@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { DeleteDialog } from "./components/DeleteDialog";
 import { FilesDialog } from "./components/FilesDialog";
 import { HelpDialog } from "./components/HelpDialog";
+import { LegacyDataDialog } from "./components/LegacyDataDialog";
 import { MemoryView } from "./components/MemoryView";
 import { OrphanWorkspacesDialog } from "./components/OrphanWorkspacesDialog";
 import { LabelMenu } from "./components/LabelMenu";
@@ -243,6 +244,30 @@ export default function App() {
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [helpOpen, setHelpOpen] = useState(false);
   const [orphanOpen, setOrphanOpen] = useState(false);
+  const [legacyOpen, setLegacyOpen] = useState(false);
+  const [cleanupMenuOpen, setCleanupMenuOpen] = useState(false);
+  const cleanupMenuRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (!cleanupMenuOpen) return;
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === "Escape") setCleanupMenuOpen(false);
+    };
+    const onPointerDown = (event: MouseEvent) => {
+      if (
+        cleanupMenuRef.current &&
+        !cleanupMenuRef.current.contains(event.target as Node)
+      ) {
+        setCleanupMenuOpen(false);
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    window.addEventListener("mousedown", onPointerDown);
+    return () => {
+      window.removeEventListener("keydown", onKey);
+      window.removeEventListener("mousedown", onPointerDown);
+    };
+  }, [cleanupMenuOpen]);
   const [labels, setLabels] = useState<Label[]>([]);
   const [labelMenuOpen, setLabelMenuOpen] = useState(false);
   const [columns, setColumns] = useState<ColumnPrefs>(loadColumnPrefs);
@@ -779,16 +804,55 @@ export default function App() {
           />
         )}
         <div className="app-actions">
-          {scan && view === "sessions" && (
-            <button
-              type="button"
-              className="quiet"
-              disabled={busy}
-              onClick={() => setOrphanOpen(true)}
-            >
-              {t("dialogs.workspace.orphans")}
-            </button>
-          )}
+          {scan &&
+            view === "sessions" &&
+            ((scan.legacyCount ?? 0) > 0 ||
+              (scan.orphanWorkspaceCount ?? 0) > 0) && (
+              <div className="menu-anchor" ref={cleanupMenuRef}>
+                <button
+                  type="button"
+                  className="quiet"
+                  aria-haspopup="menu"
+                  aria-expanded={cleanupMenuOpen}
+                  disabled={busy}
+                  onClick={() => setCleanupMenuOpen((open) => !open)}
+                >
+                  {t("dialogs.cleanup.button")}
+                </button>
+                {cleanupMenuOpen && (
+                  <div className="filter-menu cleanup-menu" role="menu">
+                    {(scan.legacyCount ?? 0) > 0 && (
+                      <button
+                        type="button"
+                        role="menuitem"
+                        onClick={() => {
+                          setCleanupMenuOpen(false);
+                          setLegacyOpen(true);
+                        }}
+                      >
+                        {t("dialogs.legacy.button", {
+                          count: scan.legacyCount ?? 0,
+                        })}
+                      </button>
+                    )}
+                    {(scan.orphanWorkspaceCount ?? 0) > 0 && (
+                      <button
+                        type="button"
+                        role="menuitem"
+                        onClick={() => {
+                          setCleanupMenuOpen(false);
+                          setOrphanOpen(true);
+                        }}
+                      >
+                        {t("dialogs.workspace.orphansCount", {
+                          count: scan.orphanWorkspaceCount ?? 0,
+                        })}
+                      </button>
+                    )}
+                  </div>
+                )}
+              </div>
+            )}
           <button
             type="button"
             className="quiet"
@@ -901,7 +965,21 @@ export default function App() {
       )}
 
       {orphanOpen && (
-        <OrphanWorkspacesDialog onClose={() => setOrphanOpen(false)} />
+        <OrphanWorkspacesDialog
+          onClose={(changed) => {
+            setOrphanOpen(false);
+            if (changed) void rescan();
+          }}
+        />
+      )}
+      {legacyOpen && (
+        <LegacyDataDialog
+          homeDir={scan?.homeDir ?? ""}
+          onClose={(changed) => {
+            setLegacyOpen(false);
+            if (changed) void rescan();
+          }}
+        />
       )}
       {helpOpen && (
         <HelpDialog

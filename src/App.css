@@ -169,6 +169,11 @@ button.quiet:hover:not(:disabled) {
   white-space: nowrap;
 }
 
+.filter-menu.cleanup-menu {
+  left: auto;
+  right: 0;
+}
+
 button {
   font: inherit;
   padding: 6px 12px;

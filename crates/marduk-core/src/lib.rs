@@ -7,6 +7,7 @@ pub mod demo;
 pub mod fs_util;
 mod jsonl;
 pub mod labels;
+pub mod legacy;
 pub mod memory;
 pub mod resume;
 pub mod session;
@@ -48,7 +49,6 @@ pub fn default_adapters(
         )),
         Box::new(agents::pi::PiAdapter::with_detected_cli(overrides.clone())),
         Box::new(agents::vscode_chat::VsCodeChatAdapter::from_env()),
-        Box::new(agents::jetbrains::AiAssistantAdapter::from_env()),
         Box::new(agents::jetbrains::AirAdapter::from_env()),
         Box::new(agents::antigravity::AntigravityAdapter::from_env(
             &agents::antigravity::ANTIGRAVITY,

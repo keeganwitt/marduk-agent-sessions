@@ -64,7 +64,30 @@ impl FilesystemDelete {
         })
     }
 
-    pub(super) fn remove(&self, primary_file: &Path, roots: &[PathBuf]) -> Result<(), String> {
+    pub(crate) fn stats(&self) -> (u64, usize, Option<std::time::SystemTime>) {
+        let mut size_bytes = 0u64;
+        let mut file_count = 0usize;
+        let mut newest_file: Option<std::time::SystemTime> = None;
+        let mut newest_dir: Option<std::time::SystemTime> = None;
+        for entry in self.entries.values() {
+            if entry.state.kind != EntryKind::Directory {
+                size_bytes = size_bytes.saturating_add(entry.state.len);
+                file_count += 1;
+                newest_file = Some(match newest_file {
+                    Some(current) if current >= entry.state.modified => current,
+                    _ => entry.state.modified,
+                });
+            } else {
+                newest_dir = Some(match newest_dir {
+                    Some(current) if current >= entry.state.modified => current,
+                    _ => entry.state.modified,
+                });
+            }
+        }
+        (size_bytes, file_count, newest_file.or(newest_dir))
+    }
+
+    pub(crate) fn remove(&self, primary_file: &Path, roots: &[PathBuf]) -> Result<(), String> {
         let roots: Vec<_> = roots
             .iter()
             .filter_map(|root| root.canonicalize().ok())

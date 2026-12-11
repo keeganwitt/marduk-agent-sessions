@@ -1,7 +1,5 @@
-mod ai_assistant;
 mod air;
 
-pub use ai_assistant::AiAssistantAdapter;
 pub use air::AirAdapter;
 
 use std::collections::BTreeMap;
@@ -12,7 +10,7 @@ use std::path::{Path, PathBuf};
 use crate::adapter::{DeletePlan, ScanResult};
 use crate::session::Session;
 
-fn config_dir(home: &Path) -> PathBuf {
+pub(crate) fn config_dir(home: &Path) -> PathBuf {
     #[cfg(target_os = "macos")]
     let base = home.join("Library/Application Support");
     #[cfg(windows)]

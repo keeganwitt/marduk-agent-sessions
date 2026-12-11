@@ -14,8 +14,9 @@ use tauri::Manager;
 
 use cli_settings::CliStatus;
 use dto::{
-    AgentHelpDto, ArchiveResult, DeleteResult, MemoryStoreDto, OrphanWorkspaceDto, PreviewItem,
-    ProjectPurgeDto, ScanResponse, TranscriptDto, WorkspaceCleanup,
+    AgentHelpDto, ArchiveResult, DeleteResult, LegacyDeleteResult, LegacyFolderDto, MemoryStoreDto,
+    OrphanWorkspaceDto, PreviewItem, ProjectPurgeDto, ScanResponse, TranscriptDto,
+    WorkspaceCleanup,
 };
 use settings::SettingsStore;
 
@@ -211,6 +212,54 @@ async fn trash_orphan_workspaces(
             .collect()
     })
     .await
+}
+
+#[tauri::command]
+async fn preview_legacy_data(
+    catalog: tauri::State<'_, SharedCatalog>,
+) -> Result<Vec<LegacyFolderDto>, String> {
+    let catalog = catalog.inner().clone();
+    blocking(move || {
+        catalog
+            .preview_legacy_data(SystemTime::now())
+            .into_iter()
+            .map(LegacyFolderDto::from)
+            .collect()
+    })
+    .await
+}
+
+#[tauri::command]
+async fn delete_legacy_data(
+    catalog: tauri::State<'_, SharedCatalog>,
+    ids: Vec<String>,
+    permanent: bool,
+) -> Result<Vec<LegacyDeleteResult>, String> {
+    let catalog = catalog.inner().clone();
+    blocking(move || {
+        catalog
+            .delete_legacy_data(&ids, permanent, &SystemBackend, SystemTime::now())
+            .into_iter()
+            .map(|(id, outcome)| dto::legacy_delete_result(id, outcome))
+            .collect()
+    })
+    .await
+}
+
+#[tauri::command]
+async fn reveal_legacy_folder(
+    catalog: tauri::State<'_, SharedCatalog>,
+    path: String,
+) -> Result<(), String> {
+    let catalog = catalog.inner().clone();
+    blocking(move || {
+        let path = std::path::PathBuf::from(path);
+        if !catalog.owns_legacy_path(&path) {
+            return Err("That isn't legacy agent data Marduk found.".to_string());
+        }
+        tauri_plugin_opener::reveal_item_in_dir(&path).map_err(|error| error.to_string())
+    })
+    .await?
 }
 
 #[tauri::command]
@@ -653,6 +702,9 @@ pub fn run() {
             delete_sessions,
             preview_orphan_workspaces,
             trash_orphan_workspaces,
+            preview_legacy_data,
+            delete_legacy_data,
+            reveal_legacy_folder,
             toggle_archive,
             reveal_session_file,
             open_project_dir,
