@@ -3,7 +3,7 @@ use std::fs;
 use std::io;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
-use std::time::{Duration, SystemTime};
+use std::time::Duration;
 
 use chrono::{DateTime, Utc};
 use rusqlite::{Connection, OpenFlags, OptionalExtension};
@@ -11,7 +11,7 @@ use serde_json::Value;
 
 use super::cli::{Cli, CliOverrides};
 use super::{env_dir, home_dir};
-use crate::adapter::{AgentAdapter, DeletePlan, Mechanics, ScanProgress, ScanResult};
+use crate::adapter::{AgentAdapter, AgentCommand, DeletePlan, Mechanics, ScanProgress, ScanResult};
 use crate::cache::ParseCache;
 use crate::fs_util;
 use crate::jsonl::{self, Span, to_title};
@@ -19,51 +19,85 @@ use crate::resume::{ResumeMode, ResumeTarget};
 use crate::session::{Fingerprint, Session, note_model};
 use crate::transcript::{Role, Transcript, TranscriptBuilder, tool_input_text};
 
-const ID: &str = "antigravity";
 const PROGRAM: &str = "agy";
 const INSTALL_URL: &str = "https://antigravity.google/docs/cli/reference";
-const DELETE_REASON: &str = "Antigravity keeps session indexes in conversation_summaries.db and \
-    agyhub_summaries_proto.pb, and `agy` has no non-interactive delete command. Delete sessions \
-    inside Antigravity instead.";
 const FTS_TRANSCRIPT_NOTE: &str =
     "Read from Antigravity's search index, because older .pb conversation files are encrypted.";
 const ENCRYPTED_PB_NOTE: &str =
     "Older Antigravity .pb conversation files are encrypted and had no indexed text.";
 
-const DATA_DIRS: [&str; 3] = ["antigravity", "antigravity-cli", "antigravity-ide"];
+/// What differs between Antigravity desktop, `agy` CLI, and Antigravity IDE; storage layout is shared.
+pub struct Flavor {
+    pub id: &'static str,
+    pub name: &'static str,
+    /// Folder under `~/.gemini/`.
+    data_dir: &'static str,
+    env_var: &'static str,
+    has_cli: bool,
+}
+
+pub const ANTIGRAVITY: Flavor = Flavor {
+    id: "antigravity",
+    name: "Antigravity",
+    data_dir: "antigravity",
+    env_var: "MARDUK_ANTIGRAVITY_DIR",
+    has_cli: false,
+};
+
+pub const ANTIGRAVITY_CLI: Flavor = Flavor {
+    id: "antigravity-cli",
+    name: "Antigravity CLI",
+    data_dir: "antigravity-cli",
+    env_var: "MARDUK_ANTIGRAVITY_CLI_DIR",
+    has_cli: true,
+};
+
+pub const ANTIGRAVITY_IDE: Flavor = Flavor {
+    id: "antigravity-ide",
+    name: "Antigravity IDE",
+    data_dir: "antigravity-ide",
+    env_var: "MARDUK_ANTIGRAVITY_IDE_DIR",
+    has_cli: false,
+};
 
 pub struct AntigravityAdapter {
-    data_dirs: Vec<PathBuf>,
-    cli: Cli,
+    flavor: &'static Flavor,
+    data_dir: PathBuf,
+    cli: Option<Cli>,
     cache: ParseCache<Fingerprint, TranscriptMeta>,
 }
 
 impl AntigravityAdapter {
-    pub fn new(data_dirs: Vec<PathBuf>) -> Self {
+    pub fn new(flavor: &'static Flavor, data_dir: PathBuf) -> Self {
         Self {
-            data_dirs,
-            cli: Cli::fixed(PROGRAM, INSTALL_URL, None).optional(),
+            flavor,
+            data_dir,
+            cli: flavor
+                .has_cli
+                .then(|| Cli::fixed(PROGRAM, INSTALL_URL, None)),
             cache: ParseCache::default(),
         }
     }
 
-    pub fn from_env(overrides: Arc<CliOverrides>) -> Self {
-        let data_dirs = if let Some(dir) = env_dir("MARDUK_ANTIGRAVITY_DIR") {
-            vec![dir]
-        } else {
-            let gemini = home_dir().join(".gemini");
-            DATA_DIRS.iter().map(|name| gemini.join(name)).collect()
-        };
+    pub fn from_env(flavor: &'static Flavor, overrides: Arc<CliOverrides>) -> Self {
+        let data_dir = env_dir(flavor.env_var)
+            .unwrap_or_else(|| home_dir().join(".gemini").join(flavor.data_dir));
         Self {
-            data_dirs,
-            cli: Cli::detect(ID, PROGRAM, INSTALL_URL, overrides).optional(),
+            flavor,
+            data_dir,
+            cli: flavor
+                .has_cli
+                .then(|| Cli::detect(flavor.id, PROGRAM, INSTALL_URL, overrides)),
             cache: ParseCache::default(),
         }
     }
 
     pub fn with_cli(self, cli: Option<PathBuf>) -> Self {
         Self {
-            cli: Cli::fixed(PROGRAM, INSTALL_URL, cli).optional(),
+            cli: self
+                .flavor
+                .has_cli
+                .then(|| Cli::fixed(PROGRAM, INSTALL_URL, cli)),
             ..self
         }
     }
@@ -136,7 +170,7 @@ impl AntigravityAdapter {
                 continue;
             }
 
-            let mut fingerprint = match fs_util::fingerprint(&primary_file) {
+            let fingerprint = match session_fingerprint(data_dir, &id, &primary_file) {
                 Ok(fp) => fp,
                 Err(error) => {
                     result.record_error(format!("{}: {error}", primary_file.display()));
@@ -148,13 +182,7 @@ impl AntigravityAdapter {
             if !is_pb {
                 for suffix in ["-wal", "-shm"] {
                     let sidecar = conv_dir.join(format!("{id}.db{suffix}"));
-                    if let Ok(meta) = fs::metadata(&sidecar) {
-                        if suffix == "-wal"
-                            && let Ok(modified) = meta.modified()
-                        {
-                            fingerprint.modified = fingerprint.modified.max(modified);
-                            fingerprint.len = fingerprint.len.saturating_add(meta.len());
-                        }
+                    if fs::metadata(&sidecar).is_ok() {
                         files.push(sidecar);
                     }
                 }
@@ -194,7 +222,6 @@ impl AntigravityAdapter {
                 Ok(tfp) => {
                     progress.advance(tfp.len);
                     seen_transcripts.insert(transcript_path.clone());
-                    fingerprint.modified = fingerprint.modified.max(tfp.modified);
                     match self.cache.get_or_parse(&transcript_path, tfp, || {
                         parse_transcript_meta(&transcript_path)
                     }) {
@@ -214,10 +241,6 @@ impl AntigravityAdapter {
 
             let summary = summaries.get(&id);
             let summary_modified = summary.and_then(|s| s.last_modified);
-            if let Some(modified) = summary_modified {
-                let sys: SystemTime = modified.into();
-                fingerprint.modified = fingerprint.modified.max(sys);
-            }
 
             let title = [
                 annotation.title,
@@ -263,7 +286,7 @@ impl AntigravityAdapter {
 
             let size_bytes = files.iter().map(|path| fs_util::path_size(path)).sum();
             sessions.push(Session {
-                agent: ID,
+                agent: self.flavor.id,
                 id,
                 project_dir,
                 title,
@@ -290,74 +313,127 @@ impl AntigravityAdapter {
 
 impl AgentAdapter for AntigravityAdapter {
     fn id(&self) -> &'static str {
-        ID
+        self.flavor.id
     }
 
     fn display_name(&self) -> &'static str {
-        "Antigravity"
+        self.flavor.name
     }
 
     fn roots(&self) -> Vec<PathBuf> {
-        self.data_dirs.clone()
+        vec![self.data_dir.clone()]
     }
 
     fn estimate_scan_bytes(&self) -> u64 {
         let mut total = 0u64;
-        for data_dir in &self.data_dirs {
-            let Ok(entries) = fs::read_dir(data_dir.join("brain")) else {
-                continue;
-            };
-            for entry in entries.flatten() {
-                let transcript = entry
-                    .path()
-                    .join(".system_generated")
-                    .join("logs")
-                    .join("transcript.jsonl");
-                if let Ok(meta) = fs::metadata(&transcript) {
-                    total = total.saturating_add(meta.len());
-                }
+        let Ok(entries) = fs::read_dir(self.data_dir.join("brain")) else {
+            return 0;
+        };
+        for entry in entries.flatten() {
+            let transcript = entry
+                .path()
+                .join(".system_generated")
+                .join("logs")
+                .join("transcript.jsonl");
+            if let Ok(meta) = fs::metadata(&transcript) {
+                total = total.saturating_add(meta.len());
             }
         }
         total
     }
 
     fn scan_with(&self, progress: &dyn ScanProgress) -> ScanResult {
-        self.cli.refresh();
+        if let Some(cli) = &self.cli {
+            cli.refresh();
+        }
         let mut result = ScanResult::empty_complete();
         let mut seen_transcripts = HashSet::new();
-        let mut all = Vec::new();
-        for data_dir in &self.data_dirs {
-            all.extend(self.scan_dir(data_dir, progress, &mut seen_transcripts, &mut result));
-        }
+        result.sessions =
+            self.scan_dir(&self.data_dir, progress, &mut seen_transcripts, &mut result);
         self.cache.retain(&seen_transcripts);
-        result.sessions = latest_copies(all);
         result
     }
 
-    fn delete_plan(&self, _session: &Session) -> DeletePlan {
-        DeletePlan::ReadOnly {
-            reason: DELETE_REASON.into(),
+    fn delete_plan(&self, session: &Session) -> DeletePlan {
+        let Some(cli) = &self.cli else {
+            return DeletePlan::ReadOnly {
+                reason: format!(
+                    "{} keeps session indexes in conversation_summaries.db and \
+                     agyhub_summaries_proto.pb, and has no non-interactive delete command. Delete \
+                     sessions inside {} instead.",
+                    self.flavor.name, self.flavor.name
+                ),
+            };
+        };
+        if !fs_util::looks_like_uuid(&session.id) {
+            return DeletePlan::ReadOnly {
+                reason: format!(
+                    "This session id can't be passed to the {} CLI safely.",
+                    self.flavor.name
+                ),
+            };
+        }
+        let Some(program) = cli.path() else {
+            return DeletePlan::ReadOnly {
+                reason: cli.missing_reason(
+                    self.flavor.name,
+                    &format!("delete {} sessions", self.flavor.name),
+                ),
+            };
+        };
+        DeletePlan::AgentCommand {
+            command: AgentCommand {
+                program,
+                args: vec![
+                    "conversations".into(),
+                    "clean".into(),
+                    "--yes".into(),
+                    session.id.clone(),
+                ],
+            },
+            files: session.files.clone(),
+            warning: None,
         }
     }
 
     fn mechanics(&self) -> Mechanics {
-        Mechanics {
-            delete: "Antigravity sessions are read-only in Marduk. Delete them in Antigravity or \
-                     with `agy`'s interactive session picker."
-                .into(),
-            archive: "Shows Antigravity's saved archive state. Archive or unarchive sessions in \
-                      Antigravity."
-                .into(),
+        if self.flavor.has_cli {
+            Mechanics {
+                delete: "Runs `agy conversations clean --yes <id>`, which deletes permanently. \
+                         Needs the Antigravity CLI (`agy`); without it, Antigravity CLI sessions \
+                         are read-only."
+                    .into(),
+                archive: "Shows Antigravity CLI's saved archive state. Antigravity CLI has no \
+                          non-interactive archive command."
+                    .into(),
+            }
+        } else {
+            Mechanics {
+                delete: format!(
+                    "{} sessions are read-only in Marduk. Delete them in {}.",
+                    self.flavor.name, self.flavor.name
+                ),
+                archive: format!(
+                    "Shows {}'s saved archive state. Archive or unarchive sessions in {}.",
+                    self.flavor.name, self.flavor.name
+                ),
+            }
         }
     }
 
+    fn fingerprint(&self, session: &Session) -> io::Result<Fingerprint> {
+        session_fingerprint(&self.data_dir, &session.id, &session.primary_file)
+    }
+
     fn cli(&self) -> Option<&Cli> {
-        Some(&self.cli)
+        self.cli.as_ref()
     }
 
     fn resume_target(&self, session: &Session, mode: ResumeMode) -> Option<ResumeTarget> {
-        (mode == ResumeMode::Terminal && fs_util::looks_like_uuid(&session.id))
-            .then(|| ResumeTarget::cli(["--conversation", session.id.as_str()]))
+        (self.flavor.has_cli
+            && mode == ResumeMode::Terminal
+            && fs_util::looks_like_uuid(&session.id))
+        .then(|| ResumeTarget::cli(["--conversation", session.id.as_str()]))
     }
 
     fn transcript(&self, session: &Session) -> io::Result<Transcript> {
@@ -380,23 +456,29 @@ impl AgentAdapter for AntigravityAdapter {
     }
 }
 
-fn latest_copies(sessions: Vec<Session>) -> Vec<Session> {
-    let mut by_id: BTreeMap<String, Session> = BTreeMap::new();
-    for session in sessions {
-        let id = session.id.clone();
-        if let Some(known) = by_id.get(&id) {
-            let known_is_db = known.primary_file.extension().and_then(|e| e.to_str()) == Some("db");
-            let next_is_db =
-                session.primary_file.extension().and_then(|e| e.to_str()) == Some("db");
-            if (known_is_db, known.last_activity, &known.primary_file)
-                >= (next_is_db, session.last_activity, &session.primary_file)
-            {
-                continue;
-            }
+fn session_fingerprint(data_dir: &Path, id: &str, primary_file: &Path) -> io::Result<Fingerprint> {
+    let mut fingerprint = fs_util::fingerprint(primary_file)?;
+    if primary_file.extension().and_then(|e| e.to_str()) != Some("pb")
+        && let Some(conv_dir) = primary_file.parent()
+    {
+        let wal = conv_dir.join(format!("{id}.db-wal"));
+        if let Ok(meta) = fs::metadata(&wal)
+            && let Ok(modified) = meta.modified()
+        {
+            fingerprint.modified = fingerprint.modified.max(modified);
+            fingerprint.len = fingerprint.len.saturating_add(meta.len());
         }
-        by_id.insert(id, session);
     }
-    by_id.into_values().collect()
+    let transcript_path = data_dir
+        .join("brain")
+        .join(id)
+        .join(".system_generated")
+        .join("logs")
+        .join("transcript.jsonl");
+    if let Ok(tfp) = fs_util::fingerprint(&transcript_path) {
+        fingerprint.modified = fingerprint.modified.max(tfp.modified);
+    }
+    Ok(fingerprint)
 }
 
 #[derive(Default)]
@@ -1016,12 +1098,13 @@ mod tests {
             ],
         );
 
-        let adapter = AntigravityAdapter::new(vec![root]);
+        let adapter = AntigravityAdapter::new(&ANTIGRAVITY, root);
         let scan = adapter.scan();
         assert!(scan.complete && scan.errors.is_empty(), "{:?}", scan.errors);
         assert_eq!(scan.sessions.len(), 2);
 
         let a = scan.sessions.iter().find(|s| s.id == SESSION_A).unwrap();
+        assert_eq!(a.agent, "antigravity");
         assert_eq!(a.title.as_deref(), Some("Custom Title"));
         assert_eq!(a.project_dir.as_deref(), Some("/Users/me/My App"));
         assert!(!a.projectless);
@@ -1029,19 +1112,12 @@ mod tests {
         assert_eq!(a.pinned, Some(true));
         assert_eq!(a.models, vec!["gemini-3-pro"]);
         assert!(!a.empty);
+        assert!(adapter.cli().is_none());
         assert!(matches!(
             adapter.delete_plan(a),
             DeletePlan::ReadOnly { .. }
         ));
-        assert_eq!(
-            adapter
-                .resume_target(a, ResumeMode::Terminal)
-                .map(|target| match target {
-                    ResumeTarget::Cli { args, .. } => args,
-                    ResumeTarget::Url(_) => unreachable!(),
-                }),
-            Some(vec!["--conversation".into(), SESSION_A.into()])
-        );
+        assert!(adapter.resume_target(a, ResumeMode::Terminal).is_none());
         assert!(adapter.resume_target(a, ResumeMode::Desktop).is_none());
 
         let transcript_a = adapter.transcript(a).unwrap();
@@ -1071,28 +1147,79 @@ mod tests {
     }
 
     #[test]
-    fn skips_migrated_ide_pb_files_and_deduplicates_across_dirs() {
+    fn cli_flavor_deletes_and_resumes_through_agy() {
         let temp = tempfile::tempdir().unwrap();
-        let desktop = temp.path().join("antigravity");
+        let root = temp.path().join("antigravity-cli");
+        fs::create_dir_all(root.join("conversations")).unwrap();
+        fs::write(
+            root.join("conversations").join(format!("{SESSION_A}.db")),
+            b"sqlite-bytes",
+        )
+        .unwrap();
+        write_transcript(
+            &root,
+            SESSION_A,
+            &[json!({
+                "step_index": 0,
+                "source": "USER_EXPLICIT",
+                "type": "USER_INPUT",
+                "created_at": "2026-11-25T13:50:00Z",
+                "content": "<USER_REQUEST>\nHello CLI\n</USER_REQUEST>"
+            })],
+        );
+
+        let without_cli = AntigravityAdapter::new(&ANTIGRAVITY_CLI, root.clone());
+        let scan = without_cli.scan();
+        assert!(scan.complete && scan.errors.is_empty(), "{:?}", scan.errors);
+        assert_eq!(scan.sessions.len(), 1);
+        let session = &scan.sessions[0];
+        assert_eq!(session.agent, "antigravity-cli");
+        assert!(without_cli.cli().is_some());
+        assert!(matches!(
+            without_cli.delete_plan(session),
+            DeletePlan::ReadOnly { reason } if reason.contains("Antigravity CLI")
+        ));
+
+        let with_cli = AntigravityAdapter::new(&ANTIGRAVITY_CLI, root)
+            .with_cli(Some(PathBuf::from("/bin/agy")));
+        let scan = with_cli.scan();
+        let session = &scan.sessions[0];
+        assert_eq!(with_cli.fingerprint(session).unwrap(), session.fingerprint);
+        match with_cli.delete_plan(session) {
+            DeletePlan::AgentCommand { command, .. } => {
+                assert_eq!(command.program, PathBuf::from("/bin/agy"));
+                assert_eq!(
+                    command.args,
+                    vec!["conversations", "clean", "--yes", SESSION_A]
+                );
+            }
+            other => panic!("expected AgentCommand, got {other:?}"),
+        }
+        assert_eq!(
+            with_cli
+                .resume_target(session, ResumeMode::Terminal)
+                .map(|target| match target {
+                    ResumeTarget::Cli { args, .. } => args,
+                    ResumeTarget::Url(_) => unreachable!(),
+                }),
+            Some(vec!["--conversation".into(), SESSION_A.into()])
+        );
+        assert!(
+            with_cli
+                .resume_target(session, ResumeMode::Desktop)
+                .is_none()
+        );
+    }
+
+    #[test]
+    fn ide_flavor_skips_migrated_pb_files() {
+        let temp = tempfile::tempdir().unwrap();
         let ide = temp.path().join("antigravity-ide");
-        fs::create_dir_all(desktop.join("conversations")).unwrap();
         fs::create_dir_all(ide.join("conversations")).unwrap();
 
         fs::write(
-            desktop
-                .join("conversations")
-                .join(format!("{SESSION_A}.db")),
-            b"db",
-        )
-        .unwrap();
-        fs::write(
             ide.join("conversations").join(format!("{SESSION_A}.pb")),
             b"pb",
-        )
-        .unwrap();
-        fs::write(
-            ide.join("conversations").join(format!(".{SESSION_A}.done")),
-            b"",
         )
         .unwrap();
         fs::write(
@@ -1106,11 +1233,22 @@ mod tests {
         )
         .unwrap();
 
-        let adapter = AntigravityAdapter::new(vec![desktop, ide]);
+        let adapter = AntigravityAdapter::new(&ANTIGRAVITY_IDE, ide);
         let scan = adapter.scan();
         assert!(scan.complete);
         let ids: Vec<&str> = scan.sessions.iter().map(|s| s.id.as_str()).collect();
         assert_eq!(ids, vec![SESSION_A]);
+        assert_eq!(scan.sessions[0].agent, "antigravity-ide");
+        assert!(adapter.cli().is_none());
+        assert!(
+            adapter
+                .resume_target(&scan.sessions[0], ResumeMode::Terminal)
+                .is_none()
+        );
+        assert!(matches!(
+            adapter.delete_plan(&scan.sessions[0]),
+            DeletePlan::ReadOnly { .. }
+        ));
     }
 
     #[test]
@@ -1148,7 +1286,7 @@ mod tests {
     #[test]
     fn missing_directories_produce_empty_complete_scan() {
         let temp = tempfile::tempdir().unwrap();
-        let adapter = AntigravityAdapter::new(vec![temp.path().join("missing")]);
+        let adapter = AntigravityAdapter::new(&ANTIGRAVITY, temp.path().join("missing"));
         let scan = adapter.scan();
         assert!(scan.complete && scan.errors.is_empty() && scan.sessions.is_empty());
     }
