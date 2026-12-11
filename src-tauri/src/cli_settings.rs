@@ -117,7 +117,7 @@ mod tests {
                 "opencode",
                 "kilo",
                 "pi",
-                "antigravity"
+                "antigravity-cli"
             ]
         );
     }

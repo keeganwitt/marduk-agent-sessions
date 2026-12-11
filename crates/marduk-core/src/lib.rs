@@ -50,7 +50,14 @@ pub fn default_adapters(
         Box::new(agents::vscode_chat::VsCodeChatAdapter::from_env()),
         Box::new(agents::jetbrains::AiAssistantAdapter::from_env()),
         Box::new(agents::jetbrains::AirAdapter::from_env()),
-        Box::new(agents::antigravity::AntigravityAdapter::from_env(overrides)),
+        Box::new(agents::antigravity::AntigravityAdapter::from_env(
+            &agents::antigravity::ANTIGRAVITY,
+            overrides.clone(),
+        )),
+        Box::new(agents::antigravity::AntigravityAdapter::from_env(
+            &agents::antigravity::ANTIGRAVITY_CLI,
+            overrides,
+        )),
     ]
 }
 

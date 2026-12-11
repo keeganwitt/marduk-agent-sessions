@@ -93,6 +93,10 @@ impl DemoHome {
                 "MARDUK_ANTIGRAVITY_DIR",
                 self.root.join(".gemini").join("antigravity"),
             ),
+            (
+                "MARDUK_ANTIGRAVITY_CLI_DIR",
+                self.root.join(".gemini").join("antigravity-cli"),
+            ),
             ("CLAUDE_CONFIG_DIR", self.root.join(".claude")),
             ("MARDUK_CLAUDE_DESKTOP_DIR", self.root.join("Claude")),
             ("CODEX_HOME", self.root.join(".codex")),
@@ -1463,15 +1467,35 @@ impl Writer<'_> {
     }
 
     fn antigravity_sessions(&self) -> io::Result<()> {
-        let root = self.home.var("MARDUK_ANTIGRAVITY_DIR");
+        self.write_antigravity_session(
+            "MARDUK_ANTIGRAVITY_DIR",
+            "Trace slow startup on cold cache",
+            API,
+            4 * DAY,
+        )?;
+        self.write_antigravity_session(
+            "MARDUK_ANTIGRAVITY_CLI_DIR",
+            "Audit CLI flag parsing edge cases",
+            WEATHER,
+            6 * DAY,
+        )
+    }
+
+    fn write_antigravity_session(
+        &self,
+        env_var: &str,
+        title: &'static str,
+        project_key: &'static str,
+        age: u64,
+    ) -> io::Result<()> {
+        let root = self.home.var(env_var);
         let conv_dir = root.join("conversations");
         let ann_dir = root.join("annotations");
         fs::create_dir_all(&conv_dir)?;
         fs::create_dir_all(&ann_dir)?;
 
-        let title = "Trace slow startup on cold cache";
         let id = uuid(title);
-        let project = self.project(API)?;
+        let project = self.project(project_key)?;
         let uri = format!(
             "file://{}{}",
             if project.starts_with('/') { "" } else { "/" },
@@ -1479,7 +1503,7 @@ impl Writer<'_> {
         );
         let conv_db = conv_dir.join(format!("{id}.db"));
         Connection::open(&conv_db).map_err(io::Error::other)?;
-        self.set_modified(&conv_db, 4 * DAY)?;
+        self.set_modified(&conv_db, age)?;
 
         fs::write(
             ann_dir.join(format!("{id}.pbtxt")),
@@ -1505,7 +1529,7 @@ impl Writer<'_> {
                 );",
             )
             .map_err(io::Error::other)?;
-        let modified = self.stamp(4 * DAY);
+        let modified = self.stamp(age);
         summaries
             .execute(
                 "insert into conversation_summaries values \
@@ -1525,14 +1549,14 @@ impl Writer<'_> {
                 "step_index": 0,
                 "source": "USER_EXPLICIT",
                 "type": "USER_INPUT",
-                "created_at": self.stamp(4 * DAY + HOUR),
+                "created_at": self.stamp(age + HOUR),
                 "content": format!("<USER_REQUEST>\n{title}\n</USER_REQUEST>"),
             }),
             json!({
                 "step_index": 1,
                 "source": "MODEL",
                 "type": "PLANNER_RESPONSE",
-                "created_at": self.stamp(4 * DAY + 30 * MINUTE),
+                "created_at": self.stamp(age + 30 * MINUTE),
                 "model": "gemini-3-pro",
                 "content": PLAN,
                 "tool_calls": [{
@@ -1544,14 +1568,14 @@ impl Writer<'_> {
                 "step_index": 2,
                 "source": "MODEL",
                 "type": "RUN_COMMAND",
-                "created_at": self.stamp(4 * DAY + 29 * MINUTE),
-                "content": format!("Created At: {}\nCompleted At: {}\n{LISTING}", self.stamp(4 * DAY + 29 * MINUTE), self.stamp(4 * DAY + 29 * MINUTE)),
+                "created_at": self.stamp(age + 29 * MINUTE),
+                "content": format!("Created At: {}\nCompleted At: {}\n{LISTING}", self.stamp(age + 29 * MINUTE), self.stamp(age + 29 * MINUTE)),
             }),
             json!({
                 "step_index": 3,
                 "source": "MODEL",
                 "type": "PLANNER_RESPONSE",
-                "created_at": self.stamp(4 * DAY),
+                "created_at": self.stamp(age),
                 "model": "gemini-3-pro",
                 "content": summary(title),
             }),
@@ -1559,7 +1583,7 @@ impl Writer<'_> {
         self.write_jsonl(
             &logs.join("transcript.jsonl"),
             &records,
-            &spec(title, API, 4 * DAY + HOUR, 4 * DAY, 0),
+            &spec(title, project_key, age + HOUR, age, 0),
         )
     }
 
@@ -1924,7 +1948,7 @@ mod tests {
 
     use super::*;
     use crate::adapter::AgentAdapter;
-    use crate::agents::antigravity::AntigravityAdapter;
+    use crate::agents::antigravity::{self, AntigravityAdapter};
     use crate::agents::claude::ClaudeAdapter;
     use crate::agents::codex::CodexAdapter;
     use crate::agents::copilot::CopilotAdapter;
@@ -1969,9 +1993,14 @@ mod tests {
                 home.root().to_path_buf(),
             )),
             Box::new(AirAdapter::new(home.var("MARDUK_JETBRAINS_SYSTEM_DIR"))),
-            Box::new(AntigravityAdapter::new(vec![
+            Box::new(AntigravityAdapter::new(
+                &antigravity::ANTIGRAVITY,
                 home.var("MARDUK_ANTIGRAVITY_DIR"),
-            ])),
+            )),
+            Box::new(AntigravityAdapter::new(
+                &antigravity::ANTIGRAVITY_CLI,
+                home.var("MARDUK_ANTIGRAVITY_CLI_DIR"),
+            )),
         ]
     }
 
