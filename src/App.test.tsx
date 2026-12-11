@@ -2194,6 +2194,54 @@ describe("App", () => {
     await user.click(screen.getByRole("menuitem", { name: "Show in folder" }));
     expect(revealSessionFile).toHaveBeenCalledWith("/p/abc-123.jsonl");
   });
+
+  it("opens the row actions menu on right-click, including for read-only sessions", async () => {
+    const user = userEvent.setup();
+    revealSessionFile.mockResolvedValue();
+    scanSessions.mockResolvedValue(
+      scanOf(
+        makeSession({
+          uid: "ro",
+          id: "jb-456",
+          agent: "jetbrains-air",
+          agentName: "JetBrains Air",
+          title: "Old JetBrains chat",
+          files: ["/jb/events.jsonl"],
+          readOnlyReason: "Managed in IntelliJ",
+        }),
+      ),
+    );
+
+    render(<App />);
+    const row = (await screen.findByText("Old JetBrains chat")).closest("tr")!;
+
+    fireEvent.contextMenu(row, { clientX: 120, clientY: 80 });
+    await user.click(screen.getByRole("menuitem", { name: "Show in folder" }));
+    expect(revealSessionFile).toHaveBeenCalledWith("/jb/events.jsonl");
+    expect(screen.queryByRole("menu")).toBeNull();
+
+    fireEvent.contextMenu(row, { clientX: 120, clientY: 80 });
+    await user.click(screen.getByRole("menuitem", { name: "Copy session ID" }));
+    expect(await navigator.clipboard.readText()).toBe("jb-456");
+    expect(screen.queryByRole("menu")).toBeNull();
+
+    fireEvent.contextMenu(row, { clientX: 120, clientY: 80 });
+    await user.click(screen.getByRole("menuitem", { name: "Files…" }));
+    expect(screen.getByRole("dialog")).toBeInTheDocument();
+    expect(screen.queryByRole("menu")).toBeNull();
+    await user.keyboard("{Escape}");
+
+    await user.click(
+      screen.getByRole("button", {
+        name: "More actions for Old JetBrains chat",
+      }),
+    );
+    fireEvent.contextMenu(row, { clientX: 120, clientY: 80 });
+    expect(screen.getAllByRole("menu")).toHaveLength(1);
+    fireEvent.keyDown(window, { key: "Escape" });
+    expect(screen.queryByRole("menu")).toBeNull();
+  });
+
   it("deletes a parent's Guardian reviews with it, since Codex leaves them behind", async () => {
     const user = userEvent.setup();
     scanSessions.mockResolvedValue(

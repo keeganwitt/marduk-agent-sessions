@@ -25,7 +25,7 @@ import { shortenPath } from "../lib/format";
 import type { SortKey, SortState } from "../lib/sort";
 import type { TreeRow } from "../lib/tree";
 import { LabelChips } from "./LabelChip";
-import { RowMenu } from "./RowMenu";
+import { RowContextMenu, RowMenu } from "./RowMenu";
 import { isSelectable, type Label, type SessionRow } from "../lib/types";
 
 interface Props {
@@ -415,6 +415,12 @@ export function SessionTable(props: Props) {
   } = props;
   const { t, bytes } = useI18n();
   const [fit, setFit] = useState(true);
+  const [contextMenu, setContextMenu] = useState<{
+    uid: string;
+    x: number;
+    y: number;
+  } | null>(null);
+  const closeContextMenu = useCallback(() => setContextMenu(null), []);
   const fitAgain = useCallback(() => setFit(true), []);
   const [available, measureContainer] = useContainerWidth(fitAgain);
   /** Dragging Session means the user picked its width, even if the table then overflows. */
@@ -580,104 +586,137 @@ export function SessionTable(props: Props) {
     }
   };
 
+  const contextSession = contextMenu
+    ? (rows.find((row) => row.session.uid === contextMenu.uid)?.session ?? null)
+    : null;
+
   return (
-    <table
-      className="sessions"
-      style={{ width: tableWidth }}
-      ref={measureContainer}
-    >
-      <colgroup>
-        <col style={{ width: CHECK_WIDTH }} />
-        {shown.map((column) => (
-          <col key={column.id} style={{ width: widthOf(column) }} />
-        ))}
-        <col style={{ width: ACTIONS_WIDTH }} />
-      </colgroup>
-      <thead>
-        <tr>
-          <th className="check">
-            <input
-              type="checkbox"
-              aria-label={t("table.selectAll")}
-              checked={allSelected}
-              disabled={selectable.length === 0}
-              onChange={() => onSetMany(selectable, !allSelected)}
-            />
-          </th>
-          {shown.map((column) => {
-            const sortKey = SORT_KEYS[column.id] ?? null;
-            return (
-              <th
-                key={column.id}
-                className={column.numeric ? "num" : undefined}
-                aria-sort={ariaSortFor(sort, sortKey)}
-                aria-label={sortKey ? undefined : columnLabel(t, column)}
-              >
-                {sortKey ? (
-                  <SortableHeader
-                    label={columnLabel(t, column)}
-                    sortKey={sortKey}
-                    sort={sort}
-                    onSort={onSort}
-                    numeric={column.numeric}
+    <>
+      <table
+        className="sessions"
+        style={{ width: tableWidth }}
+        ref={measureContainer}
+      >
+        <colgroup>
+          <col style={{ width: CHECK_WIDTH }} />
+          {shown.map((column) => (
+            <col key={column.id} style={{ width: widthOf(column) }} />
+          ))}
+          <col style={{ width: ACTIONS_WIDTH }} />
+        </colgroup>
+        <thead>
+          <tr>
+            <th className="check">
+              <input
+                type="checkbox"
+                aria-label={t("table.selectAll")}
+                checked={allSelected}
+                disabled={selectable.length === 0}
+                onChange={() => onSetMany(selectable, !allSelected)}
+              />
+            </th>
+            {shown.map((column) => {
+              const sortKey = SORT_KEYS[column.id] ?? null;
+              return (
+                <th
+                  key={column.id}
+                  className={column.numeric ? "num" : undefined}
+                  aria-sort={ariaSortFor(sort, sortKey)}
+                  aria-label={sortKey ? undefined : columnLabel(t, column)}
+                >
+                  {sortKey ? (
+                    <SortableHeader
+                      label={columnLabel(t, column)}
+                      sortKey={sortKey}
+                      sort={sort}
+                      onSort={onSort}
+                      numeric={column.numeric}
+                    />
+                  ) : (
+                    <span className="header-label">
+                      {columnLabel(t, column)}
+                    </span>
+                  )}
+                  <ResizeHandle
+                    column={column}
+                    width={widthOf(column)}
+                    onColumnsChange={(change) =>
+                      changeColumns(change, column.id)
+                    }
                   />
-                ) : (
-                  <span className="header-label">{columnLabel(t, column)}</span>
-                )}
-                <ResizeHandle
-                  column={column}
-                  width={widthOf(column)}
-                  onColumnsChange={(change) => changeColumns(change, column.id)}
-                />
-              </th>
+                </th>
+              );
+            })}
+            <th className="actions-col">
+              <span className="visually-hidden">{t("table.actions")}</span>
+            </th>
+          </tr>
+        </thead>
+        <tbody>
+          {rows.map((row) => {
+            const { session, matched } = row;
+            const label = session.title ?? session.id;
+            const classes = [
+              selected.has(session.uid) && "selected",
+              !matched && "context-row",
+            ]
+              .filter(Boolean)
+              .join(" ");
+            return (
+              <tr
+                key={session.uid}
+                className={classes || undefined}
+                onContextMenu={(event) => {
+                  event.preventDefault();
+                  setContextMenu({
+                    uid: session.uid,
+                    x: event.clientX,
+                    y: event.clientY,
+                  });
+                }}
+              >
+                <td className="check">
+                  <input
+                    type="checkbox"
+                    aria-label={t("table.select", { title: label })}
+                    checked={selected.has(session.uid)}
+                    disabled={!isSelectable(session)}
+                    onChange={(event) => {
+                      const native = event.nativeEvent;
+                      onToggle(
+                        session.uid,
+                        "shiftKey" in native && Boolean(native.shiftKey),
+                      );
+                    }}
+                  />
+                </td>
+                {shown.map((column) => cell(column, row))}
+                <td className="actions-col">
+                  <RowMenu
+                    session={session}
+                    onShowFiles={onShowFiles}
+                    onReveal={onReveal}
+                    onResume={onResume}
+                    onCopyId={onCopyId}
+                  />
+                </td>
+              </tr>
             );
           })}
-          <th className="actions-col">
-            <span className="visually-hidden">{t("table.actions")}</span>
-          </th>
-        </tr>
-      </thead>
-      <tbody>
-        {rows.map((row) => {
-          const { session, matched } = row;
-          const label = session.title ?? session.id;
-          const classes = [
-            selected.has(session.uid) && "selected",
-            !matched && "context-row",
-          ]
-            .filter(Boolean)
-            .join(" ");
-          return (
-            <tr key={session.uid} className={classes || undefined}>
-              <td className="check">
-                <input
-                  type="checkbox"
-                  aria-label={t("table.select", { title: label })}
-                  checked={selected.has(session.uid)}
-                  disabled={!isSelectable(session)}
-                  onChange={(event) => {
-                    const native = event.nativeEvent;
-                    onToggle(
-                      session.uid,
-                      "shiftKey" in native && Boolean(native.shiftKey),
-                    );
-                  }}
-                />
-              </td>
-              {shown.map((column) => cell(column, row))}
-              <td className="actions-col">
-                <RowMenu
-                  session={session}
-                  onShowFiles={onShowFiles}
-                  onReveal={onReveal}
-                  onResume={onResume}
-                  onCopyId={onCopyId}
-                />
-              </td>
-            </tr>
-          );
-        })}
-      </tbody>
-    </table>
+        </tbody>
+      </table>
+      {contextMenu && contextSession && (
+        <RowContextMenu
+          session={contextSession}
+          x={contextMenu.x}
+          y={contextMenu.y}
+          onClose={closeContextMenu}
+          onShowFiles={onShowFiles}
+          onReveal={onReveal}
+          onResume={onResume}
+          onCopyId={onCopyId}
+        />
+      )}
+    </>
   );
 }
