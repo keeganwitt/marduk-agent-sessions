@@ -164,6 +164,7 @@ button.quiet:hover:not(:disabled) {
 
 .filter-menu.row-menu-list {
   position: fixed;
+  top: auto;
   left: auto;
   white-space: nowrap;
 }
