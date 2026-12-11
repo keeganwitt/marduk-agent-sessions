@@ -56,10 +56,6 @@ pub fn default_adapters(
         )),
         Box::new(agents::antigravity::AntigravityAdapter::from_env(
             &agents::antigravity::ANTIGRAVITY_CLI,
-            overrides.clone(),
-        )),
-        Box::new(agents::antigravity::AntigravityAdapter::from_env(
-            &agents::antigravity::ANTIGRAVITY_IDE,
             overrides,
         )),
     ]

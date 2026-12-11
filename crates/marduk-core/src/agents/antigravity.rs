@@ -26,7 +26,7 @@ const FTS_TRANSCRIPT_NOTE: &str =
 const ENCRYPTED_PB_NOTE: &str =
     "Older Antigravity .pb conversation files are encrypted and had no indexed text.";
 
-/// What differs between Antigravity desktop, `agy` CLI, and Antigravity IDE; storage layout is shared.
+/// What differs between Antigravity (App/IDE) and `agy` CLI; storage layout is shared.
 pub struct Flavor {
     pub id: &'static str,
     pub name: &'static str,
@@ -50,14 +50,6 @@ pub const ANTIGRAVITY_CLI: Flavor = Flavor {
     data_dir: "antigravity-cli",
     env_var: "MARDUK_ANTIGRAVITY_CLI_DIR",
     has_cli: true,
-};
-
-pub const ANTIGRAVITY_IDE: Flavor = Flavor {
-    id: "antigravity-ide",
-    name: "Antigravity IDE",
-    data_dir: "antigravity-ide",
-    env_var: "MARDUK_ANTIGRAVITY_IDE_DIR",
-    has_cli: false,
 };
 
 pub struct AntigravityAdapter {
@@ -967,7 +959,6 @@ mod tests {
 
     const SESSION_A: &str = "11111111-1111-4111-8111-111111111111";
     const SESSION_B: &str = "22222222-2222-4222-8222-222222222222";
-    const SESSION_C: &str = "33333333-3333-4333-8333-333333333333";
 
     fn create_summaries_db(dir: &Path) -> Connection {
         let connection = Connection::open(dir.join("conversation_summaries.db")).unwrap();
@@ -1209,46 +1200,6 @@ mod tests {
                 .resume_target(session, ResumeMode::Desktop)
                 .is_none()
         );
-    }
-
-    #[test]
-    fn ide_flavor_skips_migrated_pb_files() {
-        let temp = tempfile::tempdir().unwrap();
-        let ide = temp.path().join("antigravity-ide");
-        fs::create_dir_all(ide.join("conversations")).unwrap();
-
-        fs::write(
-            ide.join("conversations").join(format!("{SESSION_A}.pb")),
-            b"pb",
-        )
-        .unwrap();
-        fs::write(
-            ide.join("conversations").join(format!("{SESSION_C}.pb")),
-            b"pb",
-        )
-        .unwrap();
-        fs::write(
-            ide.join("conversations").join(format!(".{SESSION_C}.done")),
-            b"",
-        )
-        .unwrap();
-
-        let adapter = AntigravityAdapter::new(&ANTIGRAVITY_IDE, ide);
-        let scan = adapter.scan();
-        assert!(scan.complete);
-        let ids: Vec<&str> = scan.sessions.iter().map(|s| s.id.as_str()).collect();
-        assert_eq!(ids, vec![SESSION_A]);
-        assert_eq!(scan.sessions[0].agent, "antigravity-ide");
-        assert!(adapter.cli().is_none());
-        assert!(
-            adapter
-                .resume_target(&scan.sessions[0], ResumeMode::Terminal)
-                .is_none()
-        );
-        assert!(matches!(
-            adapter.delete_plan(&scan.sessions[0]),
-            DeletePlan::ReadOnly { .. }
-        ));
     }
 
     #[test]

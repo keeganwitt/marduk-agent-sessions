@@ -97,10 +97,6 @@ impl DemoHome {
                 "MARDUK_ANTIGRAVITY_CLI_DIR",
                 self.root.join(".gemini").join("antigravity-cli"),
             ),
-            (
-                "MARDUK_ANTIGRAVITY_IDE_DIR",
-                self.root.join(".gemini").join("antigravity-ide"),
-            ),
             ("CLAUDE_CONFIG_DIR", self.root.join(".claude")),
             ("MARDUK_CLAUDE_DESKTOP_DIR", self.root.join("Claude")),
             ("CODEX_HOME", self.root.join(".codex")),
@@ -1482,12 +1478,6 @@ impl Writer<'_> {
             "Audit CLI flag parsing edge cases",
             WEATHER,
             6 * DAY,
-        )?;
-        self.write_antigravity_session(
-            "MARDUK_ANTIGRAVITY_IDE_DIR",
-            "Inspect inline diff layout flicker",
-            WEB,
-            11 * DAY,
         )
     }
 
@@ -2010,10 +2000,6 @@ mod tests {
             Box::new(AntigravityAdapter::new(
                 &antigravity::ANTIGRAVITY_CLI,
                 home.var("MARDUK_ANTIGRAVITY_CLI_DIR"),
-            )),
-            Box::new(AntigravityAdapter::new(
-                &antigravity::ANTIGRAVITY_IDE,
-                home.var("MARDUK_ANTIGRAVITY_IDE_DIR"),
             )),
         ]
     }
