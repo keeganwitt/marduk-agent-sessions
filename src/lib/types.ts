@@ -91,6 +91,7 @@ export interface ScanResponse {
   sessions: SessionRow[];
   homeDir: string;
   legacyCount?: number;
+  orphanWorkspaceCount?: number;
 }
 
 export type MessageRole = "user" | "assistant" | "tool" | "context";

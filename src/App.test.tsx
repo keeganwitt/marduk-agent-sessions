@@ -397,7 +397,7 @@ describe("App", () => {
 
   it("moves only the selected orphan workspace", async () => {
     const user = userEvent.setup();
-    scanSessions.mockResolvedValue(scanOf());
+    scanSessions.mockResolvedValue({ ...scanOf(), orphanWorkspaceCount: 2 });
     vi.mocked(ipc.previewOrphanWorkspaces).mockResolvedValue([
       { threadId: "one", folder: "/home/me/Documents/Codex/2026-11-06/one" },
       { threadId: "two", folder: "/home/me/Documents/Codex/2026-11-06/two" },
@@ -406,8 +406,11 @@ describe("App", () => {
       two: { status: "trashed" },
     });
     render(<App />);
+    await user.click(await screen.findByRole("button", { name: "Cleanup ▾" }));
     await user.click(
-      await screen.findByRole("button", { name: "Orphaned Codex workspaces" }),
+      await screen.findByRole("menuitem", {
+        name: "Orphaned Codex workspaces (2)",
+      }),
     );
     const dialog = await screen.findByRole("dialog");
     const confirm = within(dialog).getByRole("button", {
@@ -426,16 +429,20 @@ describe("App", () => {
     ).toBeInTheDocument();
   });
 
-  it("hides the legacy data button when no legacy folders are found", async () => {
-    scanSessions.mockResolvedValue({ ...scanOf(), legacyCount: 0 });
+  it("hides the cleanup menu when neither legacy folders nor orphan workspaces are found", async () => {
+    scanSessions.mockResolvedValue({
+      ...scanOf(),
+      legacyCount: 0,
+      orphanWorkspaceCount: 0,
+    });
     render(<App />);
-    await screen.findByRole("button", { name: "Orphaned Codex workspaces" });
+    await screen.findByRole("button", { name: "Rescan" });
     expect(
-      screen.queryByRole("button", { name: /Legacy data/ }),
+      screen.queryByRole("button", { name: "Cleanup ▾" }),
     ).not.toBeInTheDocument();
   });
 
-  it("shows legacy data when found and supports Trash and opt-in permanent delete", async () => {
+  it("shows legacy data in the cleanup menu when found and supports Trash and opt-in permanent delete", async () => {
     const user = userEvent.setup();
     scanSessions.mockResolvedValue({ ...scanOf(), legacyCount: 2 });
     vi.mocked(ipc.previewLegacyData).mockResolvedValue([
@@ -468,8 +475,9 @@ describe("App", () => {
       },
     ]);
     render(<App />);
+    await user.click(await screen.findByRole("button", { name: "Cleanup ▾" }));
     await user.click(
-      await screen.findByRole("button", { name: "Legacy data (2)" }),
+      await screen.findByRole("menuitem", { name: "Legacy data (2)" }),
     );
     const dialog = await screen.findByRole("dialog");
     const choice = await within(dialog).findByRole("checkbox", {

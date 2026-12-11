@@ -171,6 +171,7 @@ pub struct ScanResponse {
     pub sessions: Vec<SessionRow>,
     pub home_dir: String,
     pub legacy_count: usize,
+    pub orphan_workspace_count: usize,
 }
 
 #[derive(Serialize, Debug, PartialEq)]
@@ -410,6 +411,7 @@ pub fn scan_response(catalog: &Catalog, scans: Vec<AgentScan>, now: SystemTime) 
         sessions,
         home_dir: marduk_core::home_dir().to_string_lossy().into_owned(),
         legacy_count: catalog.legacy_count(),
+        orphan_workspace_count: catalog.orphan_workspace_count(now),
     }
 }
 
@@ -830,6 +832,7 @@ mod tests {
             sessions: vec![row("codex", "a", None), row("codex", "b", None)],
             home_dir: String::new(),
             legacy_count: 0,
+            orphan_workspace_count: 0,
         };
 
         attach_labels(&mut response, &labels, now).unwrap();

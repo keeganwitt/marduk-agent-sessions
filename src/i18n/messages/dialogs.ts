@@ -9,6 +9,8 @@ export const dialogs = defineMessages(
     "dialogs.workspace.note":
       "The whole folder, including generated and personal files, will be moved after the session is deleted.",
     "dialogs.workspace.orphans": "Orphaned Codex workspaces",
+    "dialogs.workspace.orphansCount": "Orphaned Codex workspaces ({count})",
+    "dialogs.cleanup.button": "Cleanup ▾",
     "dialogs.workspace.empty":
       "No orphaned Codex workspaces could be verified.",
     "dialogs.workspace.orphanNote":
@@ -98,6 +100,9 @@ export const dialogs = defineMessages(
       "dialogs.workspace.note":
         "La carpeta entera, incluidos los archivos generados y personales, se moverá después de eliminar la sesión.",
       "dialogs.workspace.orphans": "Espacios de trabajo huérfanos de Codex",
+      "dialogs.workspace.orphansCount":
+        "Espacios de trabajo huérfanos de Codex ({count})",
+      "dialogs.cleanup.button": "Limpieza ▾",
       "dialogs.workspace.empty":
         "No se pudo verificar ningún espacio de trabajo huérfano de Codex.",
       "dialogs.workspace.orphanNote":
@@ -189,6 +194,9 @@ export const dialogs = defineMessages(
       "dialogs.workspace.note":
         "A pasta inteira, incluindo arquivos gerados e pessoais, será movida após a exclusão da sessão.",
       "dialogs.workspace.orphans": "Espaços de trabalho órfãos do Codex",
+      "dialogs.workspace.orphansCount":
+        "Espaços de trabalho órfãos do Codex ({count})",
+      "dialogs.cleanup.button": "Limpeza ▾",
       "dialogs.workspace.empty":
         "Não foi possível verificar espaços de trabalho órfãos do Codex.",
       "dialogs.workspace.orphanNote":
@@ -279,6 +287,9 @@ export const dialogs = defineMessages(
       "dialogs.workspace.note":
         "Le dossier entier, y compris les fichiers générés et personnels, sera déplacé après la suppression de la session.",
       "dialogs.workspace.orphans": "Espaces de travail Codex orphelins",
+      "dialogs.workspace.orphansCount":
+        "Espaces de travail Codex orphelins ({count})",
+      "dialogs.cleanup.button": "Nettoyage ▾",
       "dialogs.workspace.empty":
         "Aucun espace de travail Codex orphelin n’a pu être vérifié.",
       "dialogs.workspace.orphanNote":
@@ -369,6 +380,9 @@ export const dialogs = defineMessages(
       "dialogs.workspace.note":
         "Der gesamte Ordner einschließlich generierter und persönlicher Dateien wird nach dem Löschen der Sitzung verschoben.",
       "dialogs.workspace.orphans": "Verwaiste Codex-Arbeitsbereiche",
+      "dialogs.workspace.orphansCount":
+        "Verwaiste Codex-Arbeitsbereiche ({count})",
+      "dialogs.cleanup.button": "Bereinigen ▾",
       "dialogs.workspace.empty":
         "Es konnten keine verwaisten Codex-Arbeitsbereiche bestätigt werden.",
       "dialogs.workspace.orphanNote":
@@ -458,6 +472,9 @@ export const dialogs = defineMessages(
       "dialogs.workspace.note":
         "セッションを削除した後、生成ファイルや個人ファイルを含むフォルダー全体を移動します。",
       "dialogs.workspace.orphans": "孤立した Codex ワークスペース",
+      "dialogs.workspace.orphansCount":
+        "孤立した Codex ワークスペース ({count})",
+      "dialogs.cleanup.button": "クリーンアップ ▾",
       "dialogs.workspace.empty":
         "孤立した Codex ワークスペースは確認できませんでした。",
       "dialogs.workspace.orphanNote":
@@ -540,6 +557,8 @@ export const dialogs = defineMessages(
       "dialogs.workspace.note":
         "세션을 삭제한 뒤 생성된 파일과 개인 파일을 포함한 폴더 전체를 이동합니다.",
       "dialogs.workspace.orphans": "연결이 끊긴 Codex 작업 공간",
+      "dialogs.workspace.orphansCount": "연결이 끊긴 Codex 작업 공간 ({count})",
+      "dialogs.cleanup.button": "정리 ▾",
       "dialogs.workspace.empty":
         "연결이 끊긴 Codex 작업 공간을 확인할 수 없습니다.",
       "dialogs.workspace.orphanNote":
@@ -620,6 +639,8 @@ export const dialogs = defineMessages(
       "dialogs.workspace.note":
         "删除会话后，将移动整个文件夹，包括生成的文件和个人文件。",
       "dialogs.workspace.orphans": "没有关联会话的 Codex 工作区",
+      "dialogs.workspace.orphansCount": "没有关联会话的 Codex 工作区 ({count})",
+      "dialogs.cleanup.button": "清理 ▾",
       "dialogs.workspace.empty": "未能确认有任何未关联的 Codex 工作区。",
       "dialogs.workspace.orphanNote":
         "Codex 记录了这些文件夹，但没有已保存的会话在使用它们。请选择要连同内容一起移到废纸篓的文件夹。",
@@ -696,6 +717,9 @@ export const dialogs = defineMessages(
       "dialogs.workspace.note":
         "После удаления сеанса вся папка, включая созданные и личные файлы, будет перемещена в корзину.",
       "dialogs.workspace.orphans": "Рабочие папки Codex без сеансов",
+      "dialogs.workspace.orphansCount":
+        "Рабочие папки Codex без сеансов ({count})",
+      "dialogs.cleanup.button": "Очистка ▾",
       "dialogs.workspace.empty":
         "Не удалось подтвердить наличие рабочих папок Codex без сеансов.",
       "dialogs.workspace.orphanNote":
