@@ -13,6 +13,7 @@
     "windows": [
       {
         "title": "Marduk",
+        "maximized": true,
         "width": 1360,
         "height": 860,
         "minWidth": 800,
