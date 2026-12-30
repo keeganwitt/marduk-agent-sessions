@@ -126,7 +126,9 @@ export function LegacyDataDialog({
               <ul className="preview-list">
                 {folders.map((item) => {
                   const result = results?.[item.id];
-                  const reason = reasonKey(item.agent);
+                  const reason = item.workspaceXml
+                    ? "dialogs.legacy.workspaceNote"
+                    : reasonKey(item.agent);
                   const isSelected = selected.has(item.id);
                   return (
                     <li key={item.id} className="memory-offer">
@@ -183,17 +185,34 @@ export function LegacyDataDialog({
                         </p>
                       )}
                       {result?.status === "trashed" && (
-                        <p role="status">{t("dialogs.legacy.trashed")}</p>
+                        <p role="status">
+                          {t(
+                            item.workspaceXml
+                              ? "dialogs.legacy.workspaceTrashed"
+                              : "dialogs.legacy.trashed",
+                          )}
+                        </p>
                       )}
                       {result?.status === "deleted" && (
-                        <p role="status">{t("dialogs.legacy.deleted")}</p>
+                        <p role="status">
+                          {t(
+                            item.workspaceXml
+                              ? "dialogs.legacy.workspaceDeleted"
+                              : "dialogs.legacy.deleted",
+                          )}
+                        </p>
                       )}
                       {(result?.status === "refused" ||
                         result?.status === "failed") && (
                         <p role="alert">
-                          {t("dialogs.legacy.kept", {
-                            reason: result.message,
-                          })}
+                          {t(
+                            item.workspaceXml
+                              ? "dialogs.legacy.workspaceKept"
+                              : "dialogs.legacy.kept",
+                            {
+                              reason: result.message,
+                            },
+                          )}
                         </p>
                       )}
                     </li>

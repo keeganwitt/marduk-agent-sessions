@@ -137,6 +137,7 @@ export interface LegacyFolder {
   fileCount: number;
   lastModified: string | null;
   running: boolean;
+  workspaceXml?: boolean;
 }
 
 export type LegacyDeleteResult =

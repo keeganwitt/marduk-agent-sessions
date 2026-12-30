@@ -69,21 +69,26 @@ export const dialogs = defineMessages(
     "dialogs.files.showInFolder": "Show in folder",
     "dialogs.legacy.button": "Legacy data ({count})",
     "dialogs.legacy.title": "Legacy agent data",
-    "dialogs.legacy.note":
-      "These folders belong to retired or unmaintained agents and are hidden from the session table. Select the folders you want to remove, including their contents.",
-    "dialogs.legacy.empty": "No legacy agent folders were found.",
+    "dialogs.legacy.note": "Select the legacy data you want to remove.",
+    "dialogs.legacy.empty": "No legacy agent data was found.",
     "dialogs.legacy.meta": {
       one: "{size} · {count} file",
       other: "{size} · {count} files",
     },
     "dialogs.legacy.running":
       "Modified recently — wait a few minutes before deleting.",
-    "dialogs.legacy.permanentChoice": "Delete selected folders permanently",
+    "dialogs.legacy.permanentChoice": "Delete selected data permanently",
     "dialogs.legacy.permanentWarning":
-      "The selected folders and all of their contents will be permanently deleted. This can’t be undone.",
+      "The selected data will be permanently deleted. This can’t be undone.",
     "dialogs.legacy.trashed": "Folder moved to the Trash.",
     "dialogs.legacy.deleted": "Folder permanently deleted.",
     "dialogs.legacy.kept": "Folder kept. {reason}",
+    "dialogs.legacy.workspaceNote":
+      "Quit the IDE before removing these chats. Marduk removes the AI Assistant chat history from this file. In Trash mode it saves a copy of the original XML in the Trash.",
+    "dialogs.legacy.workspaceTrashed":
+      "Chats removed. The original XML is in the Trash.",
+    "dialogs.legacy.workspaceDeleted": "Chats permanently removed.",
+    "dialogs.legacy.workspaceKept": "Chats kept. {reason}",
     "dialogs.legacy.reason.antigravity-ide":
       "Antigravity 2 migrated these conversations into ~/.gemini/antigravity and no longer reads this folder.",
     "dialogs.legacy.reason.gemini-cli":
@@ -163,9 +168,8 @@ export const dialogs = defineMessages(
       "dialogs.legacy.button": "Datos heredados ({count})",
       "dialogs.legacy.title": "Datos de agentes heredados",
       "dialogs.legacy.note":
-        "Estas carpetas pertenecen a agentes retirados o sin mantenimiento y no se muestran en la tabla de sesiones. Selecciona las carpetas que quieras eliminar con su contenido.",
-      "dialogs.legacy.empty":
-        "No se encontraron carpetas de agentes heredados.",
+        "Selecciona los datos heredados que quieras eliminar.",
+      "dialogs.legacy.empty": "No se encontraron datos de agentes heredados.",
       "dialogs.legacy.meta": {
         one: "{size} · {count} archivo",
         other: "{size} · {count} archivos",
@@ -173,12 +177,18 @@ export const dialogs = defineMessages(
       "dialogs.legacy.running":
         "Modificada hace poco — espera unos minutos antes de eliminarla.",
       "dialogs.legacy.permanentChoice":
-        "Eliminar permanentemente las carpetas seleccionadas",
+        "Eliminar permanentemente los datos seleccionados",
       "dialogs.legacy.permanentWarning":
-        "Las carpetas seleccionadas y todo su contenido se eliminarán permanentemente. Esta acción no se puede deshacer.",
+        "Los datos seleccionados se eliminarán permanentemente. Esta acción no se puede deshacer.",
       "dialogs.legacy.trashed": "Carpeta movida a la papelera.",
       "dialogs.legacy.deleted": "Carpeta eliminada permanentemente.",
       "dialogs.legacy.kept": "Se conservó la carpeta. {reason}",
+      "dialogs.legacy.workspaceNote":
+        "Cierra el IDE antes de eliminar estos chats. Marduk elimina el historial de AI Assistant de este archivo. En el modo de papelera, guarda allí una copia del XML original.",
+      "dialogs.legacy.workspaceTrashed":
+        "Chats eliminados. El XML original está en la papelera.",
+      "dialogs.legacy.workspaceDeleted": "Chats eliminados permanentemente.",
+      "dialogs.legacy.workspaceKept": "Se conservaron los chats. {reason}",
       "dialogs.legacy.reason.antigravity-ide":
         "Antigravity 2 migró estas conversaciones a ~/.gemini/antigravity y ya no lee esta carpeta.",
       "dialogs.legacy.reason.gemini-cli":
@@ -256,9 +266,8 @@ export const dialogs = defineMessages(
       "dialogs.files.showInFolder": "Mostrar na pasta",
       "dialogs.legacy.button": "Dados legados ({count})",
       "dialogs.legacy.title": "Dados de agentes legados",
-      "dialogs.legacy.note":
-        "Estas pastas pertencem a agentes descontinuados ou sem manutenção e ficam ocultas na tabela de sessões. Selecione as pastas que deseja remover, incluindo seu conteúdo.",
-      "dialogs.legacy.empty": "Nenhuma pasta de agente legado foi encontrada.",
+      "dialogs.legacy.note": "Selecione os dados legados que deseja remover.",
+      "dialogs.legacy.empty": "Nenhum dado de agente legado foi encontrado.",
       "dialogs.legacy.meta": {
         one: "{size} · {count} arquivo",
         other: "{size} · {count} arquivos",
@@ -266,12 +275,18 @@ export const dialogs = defineMessages(
       "dialogs.legacy.running":
         "Modificada recentemente — aguarde alguns minutos antes de excluir.",
       "dialogs.legacy.permanentChoice":
-        "Excluir permanentemente as pastas selecionadas",
+        "Excluir permanentemente os dados selecionados",
       "dialogs.legacy.permanentWarning":
-        "As pastas selecionadas e todo o seu conteúdo serão excluídos permanentemente. Isso não pode ser desfeito.",
+        "Os dados selecionados serão excluídos permanentemente. Isso não pode ser desfeito.",
       "dialogs.legacy.trashed": "Pasta movida para a Lixeira.",
       "dialogs.legacy.deleted": "Pasta excluída permanentemente.",
       "dialogs.legacy.kept": "Pasta mantida. {reason}",
+      "dialogs.legacy.workspaceNote":
+        "Feche a IDE antes de remover estas conversas. O Marduk remove o histórico do AI Assistant deste arquivo. No modo Lixeira, uma cópia do XML original é enviada para a Lixeira.",
+      "dialogs.legacy.workspaceTrashed":
+        "Conversas removidas. O XML original está na Lixeira.",
+      "dialogs.legacy.workspaceDeleted": "Conversas excluídas permanentemente.",
+      "dialogs.legacy.workspaceKept": "Conversas mantidas. {reason}",
       "dialogs.legacy.reason.antigravity-ide":
         "O Antigravity 2 migrou essas conversas para ~/.gemini/antigravity e não lê mais esta pasta.",
       "dialogs.legacy.reason.gemini-cli":
@@ -349,9 +364,8 @@ export const dialogs = defineMessages(
       "dialogs.files.showInFolder": "Afficher dans le dossier",
       "dialogs.legacy.button": "Données obsolètes ({count})",
       "dialogs.legacy.title": "Données d’agents obsolètes",
-      "dialogs.legacy.note":
-        "Ces dossiers appartiennent à des agents retirés ou non maintenus et sont masqués du tableau des sessions. Sélectionnez les dossiers à supprimer, avec leur contenu.",
-      "dialogs.legacy.empty": "Aucun dossier d’agent obsolète n’a été trouvé.",
+      "dialogs.legacy.note": "Sélectionnez les données obsolètes à supprimer.",
+      "dialogs.legacy.empty": "Aucune donnée d’agent obsolète n’a été trouvée.",
       "dialogs.legacy.meta": {
         one: "{size} · {count} fichier",
         other: "{size} · {count} fichiers",
@@ -359,12 +373,19 @@ export const dialogs = defineMessages(
       "dialogs.legacy.running":
         "Modifié récemment — attendez quelques minutes avant de supprimer.",
       "dialogs.legacy.permanentChoice":
-        "Supprimer définitivement les dossiers sélectionnés",
+        "Supprimer définitivement les données sélectionnées",
       "dialogs.legacy.permanentWarning":
-        "Les dossiers sélectionnés et tout leur contenu seront supprimés définitivement. Cette action est irréversible.",
+        "Les données sélectionnées seront supprimées définitivement. Cette action est irréversible.",
       "dialogs.legacy.trashed": "Dossier déplacé vers la Corbeille.",
       "dialogs.legacy.deleted": "Dossier supprimé définitivement.",
       "dialogs.legacy.kept": "Dossier conservé. {reason}",
+      "dialogs.legacy.workspaceNote":
+        "Quittez l’IDE avant de supprimer ces conversations. Marduk retire l’historique d’AI Assistant de ce fichier. En mode corbeille, une copie du XML original est placée dans la corbeille.",
+      "dialogs.legacy.workspaceTrashed":
+        "Conversations supprimées. Le XML original est dans la corbeille.",
+      "dialogs.legacy.workspaceDeleted":
+        "Conversations supprimées définitivement.",
+      "dialogs.legacy.workspaceKept": "Conversations conservées. {reason}",
       "dialogs.legacy.reason.antigravity-ide":
         "Antigravity 2 a migré ces conversations vers ~/.gemini/antigravity et ne lit plus ce dossier.",
       "dialogs.legacy.reason.gemini-cli":
@@ -444,20 +465,26 @@ export const dialogs = defineMessages(
       "dialogs.legacy.button": "Altdaten ({count})",
       "dialogs.legacy.title": "Altdaten früherer Agenten",
       "dialogs.legacy.note":
-        "Diese Ordner stammen von eingestellten oder nicht mehr gepflegten Agenten und werden in der Sitzungstabelle ausgeblendet. Wähle die Ordner aus, die samt Inhalt entfernt werden sollen.",
-      "dialogs.legacy.empty": "Es wurden keine Altdaten-Ordner gefunden.",
+        "Wähle die Altdaten aus, die du entfernen möchtest.",
+      "dialogs.legacy.empty": "Es wurden keine Altdaten gefunden.",
       "dialogs.legacy.meta": {
         one: "{size} · {count} Datei",
         other: "{size} · {count} Dateien",
       },
       "dialogs.legacy.running":
         "Vor Kurzem geändert — warte einige Minuten vor dem Löschen.",
-      "dialogs.legacy.permanentChoice": "Ausgewählte Ordner endgültig löschen",
+      "dialogs.legacy.permanentChoice": "Ausgewählte Daten endgültig löschen",
       "dialogs.legacy.permanentWarning":
-        "Die ausgewählten Ordner und ihr gesamter Inhalt werden endgültig gelöscht. Dies kann nicht rückgängig gemacht werden.",
+        "Die ausgewählten Daten werden endgültig gelöscht. Dies kann nicht rückgängig gemacht werden.",
       "dialogs.legacy.trashed": "Ordner in den Papierkorb verschoben.",
       "dialogs.legacy.deleted": "Ordner endgültig gelöscht.",
       "dialogs.legacy.kept": "Ordner behalten. {reason}",
+      "dialogs.legacy.workspaceNote":
+        "Beende die IDE, bevor du diese Chats löschst. Marduk entfernt den Chatverlauf von AI Assistant aus dieser Datei. Im Papierkorbmodus wird eine Kopie der ursprünglichen XML-Datei in den Papierkorb verschoben.",
+      "dialogs.legacy.workspaceTrashed":
+        "Chats entfernt. Die ursprüngliche XML-Datei liegt im Papierkorb.",
+      "dialogs.legacy.workspaceDeleted": "Chats endgültig gelöscht.",
+      "dialogs.legacy.workspaceKept": "Chats behalten. {reason}",
       "dialogs.legacy.reason.antigravity-ide":
         "Antigravity 2 hat diese Unterhaltungen nach ~/.gemini/antigravity migriert und liest diesen Ordner nicht mehr.",
       "dialogs.legacy.reason.gemini-cli":
@@ -528,21 +555,25 @@ export const dialogs = defineMessages(
       "dialogs.files.showInFolder": "フォルダで表示",
       "dialogs.legacy.button": "旧データ ({count})",
       "dialogs.legacy.title": "旧エージェントのデータ",
-      "dialogs.legacy.note":
-        "これらのフォルダは終了または保守されていないエージェントのもので、セッション一覧には表示されません。中身ごと削除するフォルダを選択してください。",
-      "dialogs.legacy.empty":
-        "旧エージェントのフォルダは見つかりませんでした。",
+      "dialogs.legacy.note": "削除する旧データを選択してください。",
+      "dialogs.legacy.empty": "旧エージェントのデータは見つかりませんでした。",
       "dialogs.legacy.meta": {
         other: "{size} · {count} 件のファイル",
       },
       "dialogs.legacy.running":
         "最近変更されました — 削除する前に数分お待ちください。",
-      "dialogs.legacy.permanentChoice": "選択したフォルダを完全に削除する",
+      "dialogs.legacy.permanentChoice": "選択したデータを完全に削除する",
       "dialogs.legacy.permanentWarning":
-        "選択したフォルダとその中身はすべて完全に削除されます。この操作は元に戻せません。",
+        "選択したデータは完全に削除されます。この操作は元に戻せません。",
       "dialogs.legacy.trashed": "フォルダをゴミ箱に移動しました。",
       "dialogs.legacy.deleted": "フォルダを完全に削除しました。",
       "dialogs.legacy.kept": "フォルダを残しました。{reason}",
+      "dialogs.legacy.workspaceNote":
+        "チャットを削除する前に IDE を終了してください。Marduk はこのファイルから AI Assistant のチャット履歴を削除します。ゴミ箱モードでは元の XML のコピーがゴミ箱に入ります。",
+      "dialogs.legacy.workspaceTrashed":
+        "チャットを削除しました。元の XML はゴミ箱にあります。",
+      "dialogs.legacy.workspaceDeleted": "チャットを完全に削除しました。",
+      "dialogs.legacy.workspaceKept": "チャットを残しました。{reason}",
       "dialogs.legacy.reason.antigravity-ide":
         "Antigravity 2 はこれらの会話を ~/.gemini/antigravity に移行済みで、このフォルダは読み込まれません。",
       "dialogs.legacy.reason.gemini-cli":
@@ -611,20 +642,25 @@ export const dialogs = defineMessages(
       "dialogs.files.showInFolder": "폴더에서 보기",
       "dialogs.legacy.button": "이전 데이터 ({count})",
       "dialogs.legacy.title": "이전 에이전트 데이터",
-      "dialogs.legacy.note":
-        "이 폴더들은 지원이 종료되거나 유지되지 않는 에이전트의 데이터이며 세션 표에 표시되지 않습니다. 내용물과 함께 제거할 폴더를 선택하세요.",
-      "dialogs.legacy.empty": "이전 에이전트 폴더를 찾지 못했습니다.",
+      "dialogs.legacy.note": "삭제할 이전 데이터를 선택하세요.",
+      "dialogs.legacy.empty": "이전 에이전트 데이터를 찾지 못했습니다.",
       "dialogs.legacy.meta": {
         other: "{size} · 파일 {count}개",
       },
       "dialogs.legacy.running":
         "최근에 수정되었습니다 — 삭제하기 전에 몇 분 기다리세요.",
-      "dialogs.legacy.permanentChoice": "선택한 폴더를 영구 삭제",
+      "dialogs.legacy.permanentChoice": "선택한 데이터를 영구 삭제",
       "dialogs.legacy.permanentWarning":
-        "선택한 폴더와 그 안의 모든 내용이 영구적으로 삭제됩니다. 되돌릴 수 없습니다.",
+        "선택한 데이터가 영구적으로 삭제됩니다. 되돌릴 수 없습니다.",
       "dialogs.legacy.trashed": "폴더를 휴지통으로 옮겼습니다.",
       "dialogs.legacy.deleted": "폴더를 영구 삭제했습니다.",
       "dialogs.legacy.kept": "폴더를 유지했습니다. {reason}",
+      "dialogs.legacy.workspaceNote":
+        "채팅을 삭제하기 전에 IDE를 종료하세요. Marduk은 이 파일에서 AI Assistant 채팅 기록을 삭제합니다. 휴지통 모드에서는 원본 XML의 사본을 휴지통에 저장합니다.",
+      "dialogs.legacy.workspaceTrashed":
+        "채팅을 삭제했습니다. 원본 XML은 휴지통에 있습니다.",
+      "dialogs.legacy.workspaceDeleted": "채팅을 영구 삭제했습니다.",
+      "dialogs.legacy.workspaceKept": "채팅을 유지했습니다. {reason}",
       "dialogs.legacy.reason.antigravity-ide":
         "Antigravity 2가 이 대화를 ~/.gemini/antigravity로 이전했으며 더 이상 이 폴더를 읽지 않습니다.",
       "dialogs.legacy.reason.gemini-cli":
@@ -689,19 +725,22 @@ export const dialogs = defineMessages(
       "dialogs.files.showInFolder": "在文件夹中显示",
       "dialogs.legacy.button": "旧版数据 ({count})",
       "dialogs.legacy.title": "旧版代理数据",
-      "dialogs.legacy.note":
-        "这些文件夹属于已退役或不再维护的代理，不会显示在会话表中。请选择要连同其内容一起删除的文件夹。",
-      "dialogs.legacy.empty": "未找到旧版代理文件夹。",
+      "dialogs.legacy.note": "选择要移除的旧版数据。",
+      "dialogs.legacy.empty": "未找到旧版代理数据。",
       "dialogs.legacy.meta": {
         other: "{size} · {count} 个文件",
       },
       "dialogs.legacy.running": "最近刚修改过 — 请等待几分钟后再删除。",
-      "dialogs.legacy.permanentChoice": "永久删除所选文件夹",
-      "dialogs.legacy.permanentWarning":
-        "所选文件夹及其全部内容将被永久删除，无法撤销。",
+      "dialogs.legacy.permanentChoice": "永久删除所选数据",
+      "dialogs.legacy.permanentWarning": "所选数据将被永久删除，无法撤销。",
       "dialogs.legacy.trashed": "文件夹已移至废纸篓。",
       "dialogs.legacy.deleted": "文件夹已永久删除。",
       "dialogs.legacy.kept": "已保留文件夹。{reason}",
+      "dialogs.legacy.workspaceNote":
+        "移除这些聊天前请退出 IDE。Marduk 会从此文件中移除 AI Assistant 聊天记录。使用回收站模式时，原始 XML 的副本会放入回收站。",
+      "dialogs.legacy.workspaceTrashed": "已移除聊天。原始 XML 位于回收站中。",
+      "dialogs.legacy.workspaceDeleted": "已永久移除聊天。",
+      "dialogs.legacy.workspaceKept": "已保留聊天。{reason}",
       "dialogs.legacy.reason.antigravity-ide":
         "Antigravity 2 已将这些对话迁移到 ~/.gemini/antigravity，不再读取此文件夹。",
       "dialogs.legacy.reason.gemini-cli":
@@ -789,8 +828,8 @@ export const dialogs = defineMessages(
       "dialogs.legacy.button": "Устаревшие данные ({count})",
       "dialogs.legacy.title": "Данные устаревших агентов",
       "dialogs.legacy.note":
-        "Эти папки принадлежат закрытым или неподдерживаемым агентам и скрыты из таблицы сеансов. Выберите папки, которые хотите удалить вместе с их содержимым.",
-      "dialogs.legacy.empty": "Папки устаревших агентов не найдены.",
+        "Выберите устаревшие данные, которые хотите удалить.",
+      "dialogs.legacy.empty": "Данные устаревших агентов не найдены.",
       "dialogs.legacy.meta": {
         one: "{size} · {count} файл",
         few: "{size} · {count} файла",
@@ -799,12 +838,18 @@ export const dialogs = defineMessages(
       },
       "dialogs.legacy.running":
         "Недавно изменялась — подождите несколько минут перед удалением.",
-      "dialogs.legacy.permanentChoice": "Удалить выбранные папки навсегда",
+      "dialogs.legacy.permanentChoice": "Удалить выбранные данные навсегда",
       "dialogs.legacy.permanentWarning":
-        "Выбранные папки и всё их содержимое будут удалены навсегда. Это действие нельзя отменить.",
+        "Выбранные данные будут удалены навсегда. Это действие нельзя отменить.",
       "dialogs.legacy.trashed": "Папка перемещена в корзину.",
       "dialogs.legacy.deleted": "Папка удалена навсегда.",
       "dialogs.legacy.kept": "Папка сохранена. {reason}",
+      "dialogs.legacy.workspaceNote":
+        "Закройте IDE перед удалением чатов. Marduk удалит историю AI Assistant из этого файла. При удалении в корзину туда помещается копия исходного XML.",
+      "dialogs.legacy.workspaceTrashed":
+        "Чаты удалены. Исходный XML в корзине.",
+      "dialogs.legacy.workspaceDeleted": "Чаты удалены навсегда.",
+      "dialogs.legacy.workspaceKept": "Чаты сохранены. {reason}",
       "dialogs.legacy.reason.antigravity-ide":
         "Antigravity 2 перенёс эти диалоги в ~/.gemini/antigravity и больше не читает эту папку.",
       "dialogs.legacy.reason.gemini-cli":

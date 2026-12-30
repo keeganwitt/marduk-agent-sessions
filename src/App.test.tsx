@@ -457,14 +457,16 @@ describe("App", () => {
         running: false,
       },
       {
-        id: "gemini-cli",
-        agent: "gemini-cli",
-        agentName: "Gemini CLI",
-        folder: "/home/me/.gemini/tmp",
+        id: "jetbrains-workspace",
+        agent: "jetbrains-ai-assistant",
+        agentName: "JetBrains AI Assistant",
+        folder:
+          "/home/me/.config/JetBrains/IntelliJIdea2026.3/workspace/project.xml",
         sizeBytes: 4096,
-        fileCount: 5,
+        fileCount: 1,
         lastModified: "2026-10-05T00:00:00Z",
         running: false,
+        workspaceXml: true,
       },
     ]);
     vi.mocked(ipc.deleteLegacyData).mockResolvedValue([
@@ -472,6 +474,12 @@ describe("App", () => {
         status: "deleted",
         id: "antigravity-ide",
         folder: "/home/me/.gemini/antigravity-ide",
+      },
+      {
+        status: "deleted",
+        id: "jetbrains-workspace",
+        folder:
+          "/home/me/.config/JetBrains/IntelliJIdea2026.3/workspace/project.xml",
       },
     ]);
     render(<App />);
@@ -484,7 +492,7 @@ describe("App", () => {
       name: /Antigravity 1/,
     });
     const permanent = within(dialog).getByRole("checkbox", {
-      name: "Delete selected folders permanently",
+      name: "Delete selected data permanently",
     });
     const confirm = within(dialog).getByRole("button", {
       name: "Move to Trash",
@@ -492,17 +500,26 @@ describe("App", () => {
     expect(confirm).toBeDisabled();
     await user.click(choice);
     expect(confirm).toBeEnabled();
+    expect(
+      within(dialog).getByText(/Quit the IDE before removing these chats/),
+    ).toBeInTheDocument();
+    await user.click(
+      within(dialog).getByRole("checkbox", { name: /JetBrains AI Assistant/ }),
+    );
     await user.click(permanent);
     const confirmPermanent = within(dialog).getByRole("button", {
       name: "Delete permanently",
     });
     await user.click(confirmPermanent);
     expect(ipc.deleteLegacyData).toHaveBeenCalledWith(
-      ["antigravity-ide"],
+      ["antigravity-ide", "jetbrains-workspace"],
       true,
     );
     expect(
       await within(dialog).findByText("Folder permanently deleted."),
+    ).toBeInTheDocument();
+    expect(
+      within(dialog).getByText("Chats permanently removed."),
     ).toBeInTheDocument();
   });
 
