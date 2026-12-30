@@ -12,6 +12,7 @@
   "app": {
     "windows": [
       {
+        "create": false,
         "title": "Marduk",
         "maximized": true,
         "width": 1360,

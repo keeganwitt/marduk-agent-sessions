@@ -4,7 +4,7 @@ mod settings;
 mod terminal;
 
 use std::collections::HashMap;
-use std::sync::Arc;
+use std::sync::{Arc, Mutex};
 use std::time::SystemTime;
 
 use marduk_core::catalog::Catalog;
@@ -18,7 +18,7 @@ use dto::{
     OrphanWorkspaceDto, PreviewItem, ProjectPurgeDto, ScanResponse, TranscriptDto,
     WorkspaceCleanup,
 };
-use settings::SettingsStore;
+use settings::{SettingsStore, WindowGeometry};
 
 type SharedCatalog = Arc<Catalog>;
 type SharedLabels = Arc<marduk_core::labels::LabelStore>;
@@ -650,6 +650,74 @@ fn fitted_size(window: (f64, f64), area: (f64, f64)) -> Option<(f64, f64)> {
     (fitted != window).then_some(fitted)
 }
 
+fn create_main_window(app: &tauri::App, saved: Option<WindowGeometry>) -> tauri::Result<()> {
+    let mut config = app.config().app.windows[0].clone();
+    let geometry = saved.unwrap_or(WindowGeometry {
+        width: config.width,
+        height: config.height,
+        maximized: config.maximized,
+    });
+    config.width = geometry.width;
+    config.height = geometry.height;
+    config.maximized = geometry.maximized;
+    if let Some(title) = dev_title(
+        cfg!(debug_assertions),
+        std::env::var_os("MARDUK_HOME").as_deref(),
+    ) {
+        config.title = title.into();
+    }
+
+    app.manage(Mutex::new(geometry));
+    let window = tauri::WebviewWindowBuilder::from_config(app, &config)?.build()?;
+    let observed = window.clone();
+    window.on_window_event(move |event| match event {
+        tauri::WindowEvent::Resized(_) => {
+            let state = observed.state::<Mutex<WindowGeometry>>();
+            update_window_geometry(&observed, &mut state.lock().unwrap());
+        }
+        tauri::WindowEvent::CloseRequested { .. } => save_window_geometry(&observed),
+        _ => {}
+    });
+    if !geometry.maximized
+        && let Err(error) = fit_to_screen(&window)
+    {
+        eprintln!("Couldn't fit the window to the screen: {error}");
+    }
+    Ok(())
+}
+
+fn update_window_geometry(window: &tauri::WebviewWindow, geometry: &mut WindowGeometry) {
+    if !matches!(window.is_minimized(), Ok(false)) || !matches!(window.is_fullscreen(), Ok(false)) {
+        return;
+    }
+    if let Ok(maximized) = window.is_maximized() {
+        geometry.maximized = maximized;
+        if !maximized
+            && let (Ok(size), Ok(scale)) = (window.inner_size(), window.scale_factor())
+            && size.width > 0
+            && size.height > 0
+        {
+            let size = size.to_logical::<f64>(scale);
+            geometry.width = size.width;
+            geometry.height = size.height;
+        }
+    }
+}
+
+fn save_window_geometry(window: &tauri::WebviewWindow) {
+    let state = window.state::<Mutex<WindowGeometry>>();
+    let mut geometry = state.lock().unwrap();
+    update_window_geometry(window, &mut geometry);
+    let settings = window.state::<AppSettings>();
+    if settings.store.get().window != Some(*geometry)
+        && let Err(error) = settings
+            .store
+            .update(|settings| settings.window = Some(*geometry))
+    {
+        eprintln!("Couldn't save the window size: {error}");
+    }
+}
+
 /// `MARDUK_DATA_DIR` keeps settings and labels apart from the real ones, for the demo home.
 fn storage_override(value: Option<std::ffi::OsString>) -> Option<std::path::PathBuf> {
     value
@@ -674,6 +742,7 @@ pub fn run() {
                 None => (app.path().app_config_dir()?, app.path().app_data_dir()?),
             };
             let store = SettingsStore::load(config_dir.join("settings.json"));
+            let saved_window = store.get().window;
             cli_settings::apply_saved(&store, &overrides);
             app.manage(AppSettings { store, overrides });
             let labels_path = data_dir.join("labels.db");
@@ -682,17 +751,7 @@ pub fn run() {
                 marduk_core::labels::LabelStore::in_memory()
             })?;
             app.manage::<SharedLabels>(Arc::new(labels));
-            if let Some(window) = app.get_webview_window("main") {
-                if let Err(error) = fit_to_screen(&window) {
-                    eprintln!("Couldn't fit the window to the screen: {error}");
-                }
-                let demo_home = std::env::var_os("MARDUK_HOME");
-                if let Some(title) = dev_title(cfg!(debug_assertions), demo_home.as_deref())
-                    && let Err(error) = window.set_title(title)
-                {
-                    eprintln!("Couldn't set the window title: {error}");
-                }
-            }
+            create_main_window(app, saved_window)?;
             Ok(())
         })
         .manage(catalog)
@@ -737,8 +796,15 @@ pub fn run() {
             delete_label,
             apply_labels
         ])
-        .run(tauri::generate_context!())
-        .expect("error while running tauri application");
+        .build(tauri::generate_context!())
+        .expect("error while building tauri application")
+        .run(|app, event| {
+            if let tauri::RunEvent::ExitRequested { .. } = event
+                && let Some(window) = app.get_webview_window("main")
+            {
+                save_window_geometry(&window);
+            }
+        });
 }
 
 #[cfg(test)]
