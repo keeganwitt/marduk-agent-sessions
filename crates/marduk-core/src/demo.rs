@@ -2377,13 +2377,13 @@ mod tests {
     }
 
     #[test]
-    fn demo_home_includes_all_legacy_folders() {
+    fn demo_home_includes_all_legacy_data() {
         let (_dir, home, _) = write_demo(false);
         let scanner = crate::legacy::LegacyScanner::new(
             home.var("MARDUK_ANTIGRAVITY_IDE_DIR"),
             home.var("GEMINI_CLI_HOME"),
             home.var("MARDUK_JETBRAINS_CONFIG_DIR"),
         );
-        assert_eq!(scanner.count(), 3);
+        assert_eq!(scanner.count(), 4);
     }
 }

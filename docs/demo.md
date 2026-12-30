@@ -24,7 +24,7 @@ The sessions come from `crates/marduk-core/src/demo.rs`, which writes each agent
 - **Pi:** JSONL session trees in `.pi/agent/sessions/`, each with a reply the user rewound past, which Marduk should hide.
 - **JetBrains Air:** an archived IntelliJ session with a local event journal under `acp/projects/`.
 - **Antigravity and Antigravity CLI:** one SQLite session each in `.gemini/antigravity/` and `.gemini/antigravity-cli/` with its summary index, annotation and JSONL transcript.
-- **Legacy agent data:** leftover folders for Antigravity 1 (`.gemini/antigravity-ide/`), Gemini CLI (`.gemini/tmp/`), and JetBrains AI Assistant (`jetbrains/config/IntelliJIdea2026.3/aia-task-history/`), hidden from the session table and removable via the Legacy data dialog.
+- **Legacy agent data:** leftover folders for Antigravity 1 (`.gemini/antigravity-ide/`), Gemini CLI (`.gemini/tmp/`), and JetBrains AI Assistant (`jetbrains/config/IntelliJIdea2026.3/aia-task-history/`), plus AI Assistant chat history in the IntelliJ profile's `workspace/` XML. These are removable via the Legacy data dialog.
 - **Labels:** five labels applied to eight sessions, in `marduk/labels.db`.
 - **Memory:** Claude Code memory for four projects (healthy, a memory missing from its index, a deleted project, an empty folder), and a Codex memory store with memories turned on.
 

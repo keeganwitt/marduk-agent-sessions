@@ -1,9 +1,11 @@
 use std::collections::HashMap;
 use std::fs;
+use std::io::Write;
 use std::path::{Path, PathBuf};
 use std::time::{Duration, SystemTime};
 
 use chrono::{DateTime, Utc};
+use quick_xml::{Reader, events::Event};
 
 use crate::agents;
 use crate::delete::{DeleteBackend, FilesystemDelete};
@@ -23,6 +25,7 @@ pub struct LegacyFolder {
     pub file_count: usize,
     pub last_modified: Option<DateTime<Utc>>,
     pub running: bool,
+    pub workspace_xml: bool,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -46,6 +49,7 @@ struct Candidate {
     agent_name: &'static str,
     folder: PathBuf,
     root: PathBuf,
+    workspace_xml: bool,
 }
 
 impl LegacyScanner {
@@ -84,6 +88,7 @@ impl LegacyScanner {
                     agent_name: "Antigravity 1",
                     folder: self.antigravity_ide_dir.clone(),
                     root: parent.to_path_buf(),
+                    workspace_xml: false,
                 },
             );
         }
@@ -96,6 +101,7 @@ impl LegacyScanner {
                 agent_name: "Gemini CLI",
                 folder: self.gemini_cli_dir.join("tmp"),
                 root: self.gemini_cli_dir.clone(),
+                workspace_xml: false,
             },
         );
 
@@ -122,8 +128,45 @@ impl LegacyScanner {
                     agent_name: "JetBrains AI Assistant",
                     folder: ide_dir.join("aia-task-history"),
                     root: self.jetbrains_config_dir.clone(),
+                    workspace_xml: false,
                 },
             );
+            let workspace = ide_dir.join("workspace");
+            if !is_real_dir(&workspace)
+                || !fs_util::is_strictly_within(
+                    &workspace,
+                    std::slice::from_ref(&self.jetbrains_config_dir),
+                )
+            {
+                continue;
+            }
+            let Ok(entries) = fs::read_dir(&workspace) else {
+                continue;
+            };
+            let mut paths: Vec<_> = entries.flatten().map(|entry| entry.path()).collect();
+            paths.sort();
+            for path in paths {
+                let Some(file_name) = path.file_name().and_then(|name| name.to_str()) else {
+                    continue;
+                };
+                if path.extension().and_then(|ext| ext.to_str()) != Some("xml")
+                    || !is_real_file(&path)
+                    || !fs_util::is_strictly_within(&path, std::slice::from_ref(&workspace))
+                    || !fs::read_to_string(&path).is_ok_and(|xml| {
+                        without_assistant_chats(&xml).is_ok_and(|updated| updated.is_some())
+                    })
+                {
+                    continue;
+                }
+                found.push(Candidate {
+                    id: format!("{JETBRAINS_AI_ASSISTANT_ID}:{name}:workspace:{file_name}"),
+                    agent: JETBRAINS_AI_ASSISTANT_ID,
+                    agent_name: "JetBrains AI Assistant",
+                    folder: path,
+                    root: workspace.clone(),
+                    workspace_xml: true,
+                });
+            }
         }
 
         found
@@ -146,6 +189,66 @@ fn is_real_dir(path: &Path) -> bool {
     fs::symlink_metadata(path).is_ok_and(|meta| meta.file_type().is_dir())
 }
 
+fn is_real_file(path: &Path) -> bool {
+    fs::symlink_metadata(path).is_ok_and(|meta| meta.file_type().is_file())
+}
+
+fn without_assistant_chats(xml: &str) -> Result<Option<String>, quick_xml::Error> {
+    let mut reader = Reader::from_str(xml);
+    let mut depth = 0usize;
+    let mut project = false;
+    let mut root_seen = false;
+    let mut output = String::new();
+    let mut copied_through = 0;
+    loop {
+        let start = reader.buffer_position() as usize;
+        let event = reader.read_event()?;
+        match &event {
+            Event::Start(element) | Event::Empty(element)
+                if depth == 1 && project && element.name().as_ref() == "component" =>
+            {
+                let name = element.try_get_attribute("name")?;
+                if name.is_some_and(|attribute| attribute.value.as_ref() == "ChatSessionStateTemp")
+                {
+                    if matches!(event, Event::Start(_)) {
+                        reader.read_to_end(element.to_end().name())?;
+                    }
+                    output.push_str(&xml[copied_through..start]);
+                    copied_through = reader.buffer_position() as usize;
+                } else if matches!(event, Event::Start(_)) {
+                    depth += 1;
+                }
+            }
+            Event::Start(element) => {
+                if depth == 0 {
+                    if root_seen {
+                        return Ok(None);
+                    }
+                    root_seen = true;
+                    project = element.name().as_ref() == "project";
+                }
+                depth += 1;
+            }
+            Event::End(_) => depth = depth.saturating_sub(1),
+            Event::Empty(_) if depth == 0 => {
+                if root_seen {
+                    return Ok(None);
+                }
+                root_seen = true;
+            }
+            Event::DocType(_) => return Ok(None),
+            Event::Eof if depth != 0 => return Ok(None),
+            Event::Eof => break,
+            _ => {}
+        }
+    }
+    if copied_through == 0 {
+        return Ok(None);
+    }
+    output.push_str(&xml[copied_through..]);
+    Ok(Some(output))
+}
+
 fn is_recent(modified: Option<SystemTime>, now: SystemTime, window: Duration) -> bool {
     let Some(time) = modified else {
         return false;
@@ -160,6 +263,7 @@ struct PreviewedLegacy {
     folder: PathBuf,
     root: PathBuf,
     snapshot: FilesystemDelete,
+    workspace_xml: bool,
 }
 
 #[derive(Default)]
@@ -196,6 +300,7 @@ impl LegacyState {
                 file_count,
                 last_modified: newest.map(DateTime::<Utc>::from),
                 running,
+                workspace_xml: candidate.workspace_xml,
             };
             self.previews.insert(
                 candidate.id,
@@ -203,6 +308,7 @@ impl LegacyState {
                     folder: candidate.folder,
                     root: candidate.root,
                     snapshot,
+                    workspace_xml: candidate.workspace_xml,
                 },
             );
             folders.push(folder);
@@ -239,33 +345,43 @@ impl LegacyState {
                 reason: "Legacy data was not previewed. Reopen the dialog and try again.".into(),
             };
         };
-        if !is_real_dir(&entry.folder)
+        let matches_type = if entry.workspace_xml {
+            is_real_file(&entry.folder)
+        } else {
+            is_real_dir(&entry.folder)
+        };
+        if !matches_type
             || !fs_util::is_strictly_within(&entry.folder, std::slice::from_ref(&entry.root))
         {
             return LegacyDeleteOutcome::Refused {
-                reason: "The folder no longer exists or is outside its expected directory.".into(),
+                reason: "The item no longer exists or is outside its expected directory.".into(),
             };
         }
         let Ok(current) = FilesystemDelete::capture(std::slice::from_ref(&entry.folder)) else {
             return LegacyDeleteOutcome::Refused {
-                reason: "The folder could not be verified. Reopen the dialog and try again.".into(),
+                reason: "The item could not be verified. Reopen the dialog and try again.".into(),
             };
         };
         if current != entry.snapshot {
             return LegacyDeleteOutcome::Refused {
-                reason:
-                    "The folder changed after it was previewed. Reopen the dialog and try again."
-                        .into(),
+                reason: "The item changed after it was previewed. Reopen the dialog and try again."
+                    .into(),
             };
         }
         let (_, _, newest) = current.stats();
         if is_recent(newest, now, running_window) {
             return LegacyDeleteOutcome::Refused {
-                reason: "This folder was modified recently and may still be in use.".into(),
+                reason: "This item was modified recently and may still be in use.".into(),
             };
         }
         let folder = entry.folder.clone();
-        let outcome = if permanent {
+        let outcome = if entry.workspace_xml {
+            match entry.clean_workspace(permanent, backend) {
+                Ok(()) if permanent => LegacyDeleteOutcome::DeletedPermanently { folder },
+                Ok(()) => LegacyDeleteOutcome::Trashed { folder },
+                Err(error) => LegacyDeleteOutcome::Failed { error },
+            }
+        } else if permanent {
             match entry
                 .snapshot
                 .remove(&entry.folder, std::slice::from_ref(&entry.root))
@@ -286,6 +402,50 @@ impl LegacyState {
             self.previews.remove(id);
         }
         outcome
+    }
+}
+
+impl PreviewedLegacy {
+    fn clean_workspace(&self, permanent: bool, backend: &dyn DeleteBackend) -> Result<(), String> {
+        let path = &self.folder;
+        let original = fs::read_to_string(path).map_err(|error| error.to_string())?;
+        let updated = without_assistant_chats(&original)
+            .map_err(|error| error.to_string())?
+            .ok_or("The workspace no longer has a readable AI Assistant chat component.")?;
+        let parent = path.parent().ok_or("The workspace file has no parent.")?;
+        let mut replacement =
+            tempfile::NamedTempFile::new_in(parent).map_err(|error| error.to_string())?;
+        replacement
+            .write_all(updated.as_bytes())
+            .and_then(|()| {
+                replacement
+                    .as_file()
+                    .set_permissions(fs::metadata(path)?.permissions())
+            })
+            .and_then(|()| replacement.as_file().sync_all())
+            .map_err(|error| error.to_string())?;
+        if !permanent {
+            let backup_dir = tempfile::Builder::new()
+                .prefix("marduk-workspace-backup-")
+                .tempdir_in(parent)
+                .map_err(|error| error.to_string())?;
+            let backup = backup_dir
+                .path()
+                .join(path.file_name().ok_or("Missing workspace filename.")?);
+            fs::write(&backup, original.as_bytes()).map_err(|error| error.to_string())?;
+            backend.trash(&[backup_dir.path().to_path_buf()])?;
+        }
+        if !is_real_file(path)
+            || !fs_util::is_strictly_within(path, std::slice::from_ref(&self.root))
+            || !FilesystemDelete::capture(std::slice::from_ref(path))
+                .is_ok_and(|current| current == self.snapshot)
+        {
+            return Err("The workspace file changed before it could be updated.".into());
+        }
+        replacement
+            .persist(path)
+            .map_err(|error| error.to_string())?;
+        Ok(())
     }
 }
 
@@ -393,6 +553,52 @@ mod tests {
                 .iter()
                 .all(|item| item.file_count == 1 && !item.running)
         );
+    }
+
+    #[test]
+    fn workspace_cleanup_preserves_other_state_and_requires_a_successful_backup() {
+        let (_dir, scanner, now) = fixture();
+        let workspace = scanner
+            .jetbrains_config_dir
+            .join("IntelliJIdea2026.3/workspace");
+        fs::create_dir(&workspace).unwrap();
+        let path = workspace.join("project.xml");
+        let before = "\u{feff}<?xml version=\"1.0\"?>\r\n<project>\r\n";
+        let other =
+            r#"<component name="Other"><component name="ChatSessionStateTemp"/></component>"#;
+        let chats = r#"<component name="ChatSessionStateTemp"><option value="Chat &amp; history"/></component>"#;
+        let original = format!("{before}{other}{chats}\r\n</project>\r\n");
+        let expected = format!("{before}{other}\r\n</project>\r\n");
+        fs::write(&path, &original).unwrap();
+        fs::write(workspace.join("unrelated.xml"), &expected).unwrap();
+        fs::write(workspace.join("incomplete.xml"), format!("{before}{chats}")).unwrap();
+        set_old(&path, now);
+        let window = Duration::from_secs(300);
+        let mut state = LegacyState::default();
+        let found = state.preview(&scanner, now, window);
+        let [item] = found
+            .iter()
+            .filter(|item| item.workspace_xml)
+            .collect::<Vec<_>>()[..]
+        else {
+            panic!("expected exactly one workspace with removable chats");
+        };
+        assert_eq!(item.folder, path);
+        let ids = [item.id.clone()];
+        let failing = FakeBackend::failing("Trash unavailable");
+        assert!(matches!(
+            state.delete(&ids, false, &failing, now, window).as_slice(),
+            [(_, LegacyDeleteOutcome::Failed { .. })]
+        ));
+        assert_eq!(fs::read_to_string(&path).unwrap(), original);
+        let backend = FakeBackend::ok();
+        assert!(matches!(
+            state.delete(&ids, false, &backend, now, window).as_slice(),
+            [(_, LegacyDeleteOutcome::Trashed { .. })]
+        ));
+        assert_eq!(fs::read_to_string(&path).unwrap(), expected);
+        assert_eq!(backend.trashed.borrow().len(), 1);
+        assert_eq!(scanner.count(), 3);
     }
 
     #[test]

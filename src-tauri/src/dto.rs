@@ -232,6 +232,7 @@ pub struct LegacyFolderDto {
     pub file_count: usize,
     pub last_modified: Option<String>,
     pub running: bool,
+    pub workspace_xml: bool,
 }
 
 impl From<LegacyFolder> for LegacyFolderDto {
@@ -245,6 +246,7 @@ impl From<LegacyFolder> for LegacyFolderDto {
             file_count: item.file_count,
             last_modified: item.last_modified.map(|time| time.to_rfc3339()),
             running: item.running,
+            workspace_xml: item.workspace_xml,
         }
     }
 }
