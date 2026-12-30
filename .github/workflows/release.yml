@@ -30,7 +30,7 @@ jobs:
             rust-targets: ""
     runs-on: ${{ matrix.platform }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: Install Tauri Linux dependencies
         if: startsWith(matrix.platform, 'ubuntu')
         run: |
