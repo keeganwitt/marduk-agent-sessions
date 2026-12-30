@@ -15,6 +15,13 @@ pub enum Theme {
     Dark,
 }
 
+#[derive(Serialize, Deserialize, Debug, PartialEq, Clone, Copy)]
+pub struct WindowGeometry {
+    pub width: f64,
+    pub height: f64,
+    pub maximized: bool,
+}
+
 #[derive(Serialize, Deserialize, Debug, PartialEq, Clone)]
 #[serde(rename_all = "camelCase")]
 pub struct Settings {
@@ -35,6 +42,8 @@ pub struct Settings {
     /// them.
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub ui: BTreeMap<String, serde_json::Value>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub window: Option<WindowGeometry>,
 }
 
 impl Default for Settings {
@@ -46,6 +55,7 @@ impl Default for Settings {
             language: system_language(),
             columns: None,
             ui: BTreeMap::new(),
+            window: None,
         }
     }
 }
