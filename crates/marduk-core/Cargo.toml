@@ -23,6 +23,3 @@ libc = "0.2.191"
 
 [target.'cfg(windows)'.dependencies]
 windows-sys = { version = "0.101.0", features = ["Win32_Storage_FileSystem"] }
-
-[dev-dependencies]
-filetime = "0.2.29"

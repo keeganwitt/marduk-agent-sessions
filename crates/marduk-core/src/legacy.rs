@@ -495,8 +495,8 @@ mod tests {
     }
 
     fn set_old(path: &Path, now: SystemTime) {
-        let old = filetime::FileTime::from_system_time(now - Duration::from_secs(3600));
-        filetime::set_file_mtime(path, old).unwrap();
+        let old = fs::FileTimes::new().set_modified(now - Duration::from_secs(3600));
+        fs::set_times(path, old).unwrap();
     }
 
     fn fixture() -> (tempfile::TempDir, LegacyScanner, SystemTime) {

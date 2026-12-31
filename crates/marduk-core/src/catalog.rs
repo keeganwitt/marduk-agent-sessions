@@ -836,9 +836,8 @@ mod tests {
         fs::create_dir(&dir).unwrap();
         let file = dir.join("t_abc.jsonl");
         fs::write(&file, r#"{"type":"session","id":"abc"}"#).unwrap();
-        let old =
-            filetime::FileTime::from_system_time(SystemTime::now() - Duration::from_secs(3600));
-        filetime::set_file_mtime(&file, old).unwrap();
+        let old = fs::FileTimes::new().set_modified(SystemTime::now() - Duration::from_secs(3600));
+        fs::set_times(&file, old).unwrap();
         let catalog = Catalog::new(
             vec![Box::new(PiAdapter::new(root.path().to_path_buf()))],
             Duration::from_secs(60),
@@ -919,9 +918,8 @@ mod tests {
             r#"{"type":"user","cwd":"/work/app","message":{"role":"user","content":"hi"}}"#,
         )
         .unwrap();
-        let old =
-            filetime::FileTime::from_system_time(SystemTime::now() - Duration::from_secs(3600));
-        filetime::set_file_mtime(&transcript, old).unwrap();
+        let old = fs::FileTimes::new().set_modified(SystemTime::now() - Duration::from_secs(3600));
+        fs::set_times(&transcript, old).unwrap();
         let catalog = Catalog::new(
             vec![Box::new(crate::agents::claude::ClaudeAdapter::new(
                 config.path().to_path_buf(),
@@ -1121,8 +1119,8 @@ mod tests {
             )
             .unwrap();
             let old =
-                filetime::FileTime::from_system_time(SystemTime::now() - Duration::from_secs(3600));
-            filetime::set_file_mtime(&path, old).unwrap();
+                fs::FileTimes::new().set_modified(SystemTime::now() - Duration::from_secs(3600));
+            fs::set_times(&path, old).unwrap();
         };
         let spawn = |parent: u8| {
             format!(
@@ -1177,8 +1175,8 @@ mod tests {
             )
             .unwrap();
             let old =
-                filetime::FileTime::from_system_time(SystemTime::now() - Duration::from_secs(3600));
-            filetime::set_file_mtime(&path, old).unwrap();
+                fs::FileTimes::new().set_modified(SystemTime::now() - Duration::from_secs(3600));
+            fs::set_times(&path, old).unwrap();
         };
         let spawn = |parent: u8| {
             format!(
@@ -1259,8 +1257,7 @@ mod tests {
         fs::create_dir(&memory).unwrap();
         let memory_file = memory.join("MEMORY.md");
         fs::write(&memory_file, "Keep this memory").unwrap();
-        let old =
-            filetime::FileTime::from_system_time(SystemTime::now() - Duration::from_secs(3600));
+        let old = fs::FileTimes::new().set_modified(SystemTime::now() - Duration::from_secs(3600));
         let parent = project.join(format!("{id}.jsonl"));
         fs::write(
             &parent,
@@ -1279,7 +1276,7 @@ mod tests {
         )
         .unwrap();
         for file in [&parent, &child] {
-            filetime::set_file_mtime(file, old).unwrap();
+            fs::set_times(file, old).unwrap();
         }
         let catalog = Catalog::new(
             vec![Box::new(ClaudeAdapter::new(config.path().to_path_buf()))],

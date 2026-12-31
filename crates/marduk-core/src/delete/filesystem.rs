@@ -227,9 +227,8 @@ mod tests {
         let replacement = temp.path().join("replacement.jsonl");
         fs::write(&transcript, "original").unwrap();
         fs::write(&replacement, "replaced").unwrap();
-        let modified =
-            filetime::FileTime::from_last_modification_time(&fs::metadata(&transcript).unwrap());
-        filetime::set_file_mtime(&replacement, modified).unwrap();
+        let modified = fs::metadata(&transcript).unwrap().modified().unwrap();
+        fs::set_times(&replacement, fs::FileTimes::new().set_modified(modified)).unwrap();
         let paths = std::slice::from_ref(&transcript);
         let preview = FilesystemDelete::capture(paths).unwrap();
         fs::rename(&transcript, temp.path().join("original.jsonl")).unwrap();
