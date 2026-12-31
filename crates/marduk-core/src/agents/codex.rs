@@ -1711,14 +1711,14 @@ mod tests {
         };
         write(&path, &prompt("first prompt"));
         let stamp =
-            filetime::FileTime::from_system_time(SystemTime::now() - Duration::from_secs(3600));
-        filetime::set_file_mtime(&path, stamp).unwrap();
+            fs::FileTimes::new().set_modified(SystemTime::now() - Duration::from_secs(3600));
+        fs::set_times(&path, stamp).unwrap();
         let codex = adapter(home.path(), None);
         let title = |codex: &CodexAdapter| codex.scan().sessions.remove(0).title;
         assert_eq!(title(&codex).as_deref(), Some("first prompt"));
 
         write(&path, &prompt("other prompt"));
-        filetime::set_file_mtime(&path, stamp).unwrap();
+        fs::set_times(&path, stamp).unwrap();
         assert_eq!(
             title(&codex).as_deref(),
             Some("first prompt"),

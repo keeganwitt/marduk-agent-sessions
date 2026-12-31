@@ -322,8 +322,8 @@ mod tests {
 
     fn old_session(path: &Path) -> Session {
         let hour_ago =
-            filetime::FileTime::from_system_time(SystemTime::now() - Duration::from_secs(3600));
-        filetime::set_file_mtime(path, hour_ago).unwrap();
+            fs::FileTimes::new().set_modified(SystemTime::now() - Duration::from_secs(3600));
+        fs::set_times(path, hour_ago).unwrap();
         Session {
             agent: "fake",
             id: "s1".into(),
