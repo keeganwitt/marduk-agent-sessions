@@ -48,12 +48,19 @@ pub struct Session {
     pub projectless: bool,
     /// Models the session used, least recently used first; the last is the current one.
     pub models: Vec<String>,
+    /// Latest reasoning effort recorded for the session.
+    pub reasoning_effort: Option<String>,
     /// The agent definition the session ran as: a custom top-level agent (`claude --agent`),
     /// a subagent's type (`Explore`) or role (`explorer`).
     pub agent_type: Option<String>,
     /// No user or assistant messages. Context the agent injected on its own and tool calls
     /// don't count; a compaction does, since it replaced earlier messages.
     pub empty: bool,
+}
+
+pub(crate) fn recorded_effort(value: &str) -> Option<String> {
+    let value = value.trim();
+    (!value.is_empty()).then(|| value.to_owned())
 }
 
 /// Records that `model` was used, keeping `models` in order of last use. Ignores blanks and

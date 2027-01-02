@@ -1336,6 +1336,58 @@ describe("App", () => {
     expect(rowTitles()).toEqual(["Solo"]);
   });
 
+  it("filters by recorded reasoning effort and keeps the matching subagent's parent visible", async () => {
+    const user = userEvent.setup();
+    const parent = makeSession({
+      uid: "p",
+      id: "p",
+      title: "Parent",
+      reasoningEffort: "high",
+    });
+    const child = makeSession({
+      uid: "c",
+      title: "Child",
+      parentId: "p",
+      reasoningEffort: "medium",
+    });
+    const unrelated = makeSession({ uid: "u", title: "Unrelated" });
+    scanSessions.mockResolvedValue(scanOf(parent, child, unrelated));
+    render(<App />);
+    await screen.findByText("Parent");
+    expect(
+      screen.queryByRole("combobox", { name: "Reasoning effort" }),
+    ).toBeNull();
+
+    await user.click(screen.getByRole("button", { name: "+ Filter" }));
+    await user.click(
+      screen.getByRole("menuitem", { name: "Reasoning effort" }),
+    );
+    const select = screen.getByRole("combobox", { name: "Reasoning effort" });
+    expect(
+      within(select)
+        .getAllByRole("option")
+        .map((option) => option.textContent),
+    ).toEqual(["Any effort", "high (1)", "medium (1)"]);
+    await user.selectOptions(select, "medium");
+
+    expect(screen.getByText("Child")).toBeVisible();
+    expect(screen.getByText("Parent").closest("tr")).toHaveClass("context-row");
+    expect(screen.queryByText("Unrelated")).toBeNull();
+    expect(screen.getByText(/1 of 3 sessions/)).toBeInTheDocument();
+
+    scanSessions.mockResolvedValue(scanOf(parent, unrelated));
+    await user.click(screen.getByRole("button", { name: "Rescan" }));
+    expect(
+      await within(select).findByRole("option", { name: "medium (0)" }),
+    ).toBeInTheDocument();
+    expect(select).toHaveValue("medium");
+    expect(screen.queryByText("Parent")).toBeNull();
+
+    await user.selectOptions(select, "");
+    expect(screen.getByText("Parent")).toBeVisible();
+    expect(screen.getByText("Unrelated")).toBeVisible();
+  });
+
   it("finds empty sessions through an optional filter", async () => {
     const user = userEvent.setup();
     scanSessions.mockResolvedValue(
@@ -1807,6 +1859,11 @@ describe("App", () => {
 
   it("nests subagents under their parent and shows orphans at the top level", async () => {
     const user = userEvent.setup();
+    vi.mocked(ipc.getColumns).mockResolvedValue({
+      widths: {},
+      hidden: [],
+      shown: ["reasoningEffort"],
+    });
     scanSessions.mockResolvedValue(
       scanOf(
         makeSession({
@@ -1814,6 +1871,7 @@ describe("App", () => {
           id: "p",
           agent: "codex",
           title: "Main thread",
+          reasoningEffort: "high",
         }),
         makeSession({
           uid: "g",
@@ -1821,6 +1879,7 @@ describe("App", () => {
           agent: "codex",
           title: "Guardian review",
           parentId: "p",
+          reasoningEffort: "low",
         }),
         makeSession({
           uid: "o",
@@ -1836,6 +1895,17 @@ describe("App", () => {
     render(<App />);
 
     expect(await screen.findByText("Main thread")).toBeInTheDocument();
+    expect(
+      await screen.findByRole("columnheader", { name: "Reasoning effort" }),
+    ).toBeInTheDocument();
+    expect(
+      within(screen.getByRole("row", { name: /Main thread/ })).getByRole(
+        "cell",
+        {
+          name: "high",
+        },
+      ),
+    ).toBeInTheDocument();
     expect(screen.queryByText("Guardian review")).not.toBeInTheDocument();
     expect(screen.getByText("Lost review")).toBeInTheDocument();
     expect(screen.getByText("Parent deleted")).toBeInTheDocument();
@@ -1845,6 +1915,12 @@ describe("App", () => {
     });
     await user.click(expander);
     expect(screen.getByText("Guardian review")).toBeInTheDocument();
+    expect(
+      within(screen.getByRole("row", { name: /Guardian review/ })).getByRole(
+        "cell",
+        { name: "low" },
+      ),
+    ).toBeInTheDocument();
     expect(expander).toHaveAttribute("aria-expanded", "true");
 
     await user.click(

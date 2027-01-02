@@ -271,9 +271,20 @@ impl OpenCodeAdapter {
                         } else {
                             None
                         };
-                        result
-                            .sessions
-                            .push(self.session_from_row(db, row, totals, first_prompt));
+                        let reasoning_effort = match latest_effort(&connection, store, &row.id) {
+                            Ok(effort) => effort,
+                            Err(error) => {
+                                result.record_error(format!("{}: {error}", db.display()));
+                                None
+                            }
+                        };
+                        result.sessions.push(self.session_from_row(
+                            db,
+                            row,
+                            totals,
+                            first_prompt,
+                            reasoning_effort,
+                        ));
                     }
                 }
                 Err(error) => result.record_error(format!("{}: {error}", db.display())),
@@ -287,6 +298,7 @@ impl OpenCodeAdapter {
         row: Row,
         totals: Totals,
         first_prompt: Option<String>,
+        reasoning_effort: Option<String>,
     ) -> Session {
         let fingerprint = fingerprint_of(row.updated_ms, totals);
         let title = [row.title, first_prompt]
@@ -310,6 +322,7 @@ impl OpenCodeAdapter {
             part_of_parent: false,
             projectless: false,
             models: row.model.into_iter().collect(),
+            reasoning_effort,
             agent_type: None,
             empty: totals.messages == 0,
             parent_id: row.parent_id,
@@ -550,6 +563,78 @@ fn first_user_text(connection: &Connection, store: Store, session_id: &str) -> O
         .ok()?;
     let value: Value = serde_json::from_str(&data).ok()?;
     value["text"].as_str().map(str::to_string)
+}
+
+fn latest_effort(
+    connection: &Connection,
+    store: Store,
+    session_id: &str,
+) -> rusqlite::Result<Option<String>> {
+    let sql = match store {
+        Store::V2 => {
+            "select data from session_message where session_id = ?1 and type = 'assistant' \
+             order by seq desc, time_created desc, id desc limit 1"
+        }
+        Store::V1 => {
+            "select data from message where session_id = ?1 and \
+             case when json_valid(data) then json_extract(data, '$.role') end = 'assistant' \
+             order by time_created desc, id desc limit 1"
+        }
+    };
+    let Some(data) = connection
+        .prepare_cached(sql)?
+        .query_row([session_id], |row| row.get::<_, String>(0))
+        .optional()?
+    else {
+        return Ok(None);
+    };
+    let message = parse(&data);
+    match store {
+        Store::V2 => Ok(message["model"]["variant"]
+            .as_str()
+            .and_then(variant_effort)),
+        Store::V1 => match message.get("variant") {
+            Some(variant) => Ok(variant.as_str().and_then(variant_effort)),
+            None => older_turn_effort(connection, session_id, &message),
+        },
+    }
+}
+
+fn older_turn_effort(
+    connection: &Connection,
+    session_id: &str,
+    assistant: &Value,
+) -> rusqlite::Result<Option<String>> {
+    let Some(parent_id) = assistant["parentID"].as_str() else {
+        return Ok(None);
+    };
+    let Some(data) = connection
+        .prepare_cached("select data from message where session_id = ?1 and id = ?2")?
+        .query_row([session_id, parent_id], |row| row.get::<_, String>(0))
+        .optional()?
+    else {
+        return Ok(None);
+    };
+    let user = parse(&data);
+    let model = &user["model"];
+    if user["role"] != "user"
+        || assistant["modelID"].as_str().is_none()
+        || assistant["providerID"].as_str().is_none()
+        || assistant["modelID"] != model["modelID"]
+        || assistant["providerID"] != model["providerID"]
+    {
+        return Ok(None);
+    }
+    Ok(user["variant"].as_str().and_then(variant_effort))
+}
+
+fn variant_effort(variant: &str) -> Option<String> {
+    match variant {
+        "none" | "off" | "minimal" | "low" | "medium" | "high" | "xhigh" | "max" => {
+            Some(variant.to_owned())
+        }
+        _ => None,
+    }
 }
 
 /// The session row's update time and its messages' totals, or `None` when the row is gone.
@@ -1359,9 +1444,11 @@ mod tests {
             .execute_batch(
                 r#"insert into session values ('ses_v1', null, '/w', '', 1, 2, null);
                    insert into session values ('ses_v2', 'ses_v1', '/w', 'Newer', 1, 2, 5);
-                   insert into message values ('m1', 'ses_v1', 10, 10, '{"role":"user"}');
+                   insert into message values ('m1', 'ses_v1', 10, 10, '{"role":"user","model":{"providerID":"openai","modelID":"gpt-6.1"},"variant":"low"}');
+                   insert into message values ('m2', 'ses_v1', 11, 11, '{"role":"assistant","parentID":"m1","providerID":"openai","modelID":"gpt-6.1"}');
                    insert into part values ('p1', 'm1', 'ses_v1', 10, 10, '{"type":"text","text":"old style prompt"}');
-                   insert into session_message values ('msg_1', 'ses_v2', 'user', null, 20, 20, '{"text":"new style prompt"}');"#,
+                   insert into session_message values ('msg_1', 'ses_v2', 'user', null, 20, 20, '{"text":"new style prompt"}');
+                   insert into session_message values ('msg_2', 'ses_v2', 'assistant', 1, 21, 21, '{"model":{"id":"gpt-6.1","variant":"high"}}');"#,
             )
             .unwrap();
         let adapter = kilo(dir.path(), Some(PathBuf::from("/bin/kilo")));
@@ -1376,6 +1463,8 @@ mod tests {
                 .find(|session| session.id == id)
                 .unwrap()
         };
+        assert_eq!(by_id("ses_v1").reasoning_effort.as_deref(), Some("low"));
+        assert_eq!(by_id("ses_v2").reasoning_effort.as_deref(), Some("high"));
         let old = by_id("ses_v1");
         assert_eq!(old.agent, "kilo");
         assert_eq!(old.key(), "kilo:ses_v1");

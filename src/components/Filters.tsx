@@ -27,6 +27,7 @@ interface Props {
   labels: Label[];
   projects: ProjectOption[];
   models: { model: string; count: number }[];
+  reasoningEfforts: { effort: string; count: number }[];
   agentTypes: { agentType: string; count: number }[];
   hasSubagents: boolean;
   /** Whether any session is empty. */
@@ -159,6 +160,7 @@ export function Filters({
   labels,
   projects,
   models,
+  reasoningEfforts,
   agentTypes,
   hasSubagents,
   hasEmpty,
@@ -178,6 +180,7 @@ export function Filters({
     archive: t("table.filter.status"),
     pin: t("table.filter.pin"),
     model: t("table.filter.model"),
+    reasoningEffort: t("table.column.reasoningEffort"),
     agentType: t("table.filter.agentType"),
     subagents: t("table.filter.subagents"),
     parentMissing: t("table.badge.parentDeleted"),
@@ -185,6 +188,7 @@ export function Filters({
   };
   const offered = (id: FilterId) =>
     (id !== "model" || models.length > 0) &&
+    (id !== "reasoningEffort" || reasoningEfforts.length > 0) &&
     (id !== "agentType" || agentTypes.length > 0) &&
     (id !== "subagents" || hasSubagents) &&
     (id !== "empty" || hasEmpty);
@@ -362,6 +366,32 @@ export function Filters({
           {models.map(({ model, count }) => (
             <option key={model} value={model}>
               {model} ({count})
+            </option>
+          ))}
+        </select>
+      </label>
+    ),
+    reasoningEffort: (
+      <label>
+        {t("table.column.reasoningEffort")}
+        <select
+          value={filter.reasoningEffort ?? ""}
+          onChange={(event) =>
+            onChange({ ...filter, reasoningEffort: event.target.value || null })
+          }
+        >
+          <option value="">{t("table.filter.anyEffort")}</option>
+          {filter.reasoningEffort !== null &&
+            !reasoningEfforts.some(
+              ({ effort }) => effort === filter.reasoningEffort,
+            ) && (
+              <option value={filter.reasoningEffort}>
+                {filter.reasoningEffort} (0)
+              </option>
+            )}
+          {reasoningEfforts.map(({ effort, count }) => (
+            <option key={effort} value={effort}>
+              {effort} ({count})
             </option>
           ))}
         </select>

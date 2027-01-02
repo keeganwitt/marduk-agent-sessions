@@ -21,6 +21,7 @@ export function makeSession(overrides: Partial<SessionRow> = {}): SessionRow {
     partOfParent: false,
     projectless: false,
     models: [],
+    reasoningEffort: null,
     agentType: null,
     empty: false,
     archived: false,

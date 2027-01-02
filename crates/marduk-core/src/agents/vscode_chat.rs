@@ -326,6 +326,7 @@ struct Parsed {
     created: Option<DateTime<Utc>>,
     last: Option<DateTime<Utc>>,
     models: Vec<String>,
+    reasoning_effort: Option<String>,
     requests: usize,
 }
 
@@ -347,6 +348,9 @@ fn parse_state(state: &Value) -> Parsed {
         ..Parsed::default()
     };
     for request in requests {
+        parsed.reasoning_effort = request["modelConfiguration"]["reasoningEffort"]
+            .as_str()
+            .and_then(crate::session::recorded_effort);
         if parsed.first_prompt.is_none() {
             parsed.first_prompt = request["message"]["text"]
                 .as_str()
@@ -451,6 +455,7 @@ impl AgentAdapter for VsCodeChatAdapter {
                 part_of_parent: false,
                 projectless: false,
                 models: parsed.models,
+                reasoning_effort: parsed.reasoning_effort,
                 agent_type: None,
                 empty: false,
             });
@@ -633,7 +638,7 @@ mod tests {
             json!({ "kind": 2, "k": ["requests"], "v": [{ "message": { "text": "Draft that was replaced" } }] }),
             json!({ "kind": 2, "k": ["requests"], "i": 0, "v": [{
                 "message": { "text": "Add a dark theme" }, "timestamp": 1_762_500_000_000_i64,
-                "modelId": "copilot/claude-sonnet-5-5", "response": [] }] }),
+                "modelId": "copilot/claude-sonnet-5-5", "modelConfiguration": { "reasoningEffort": "high" }, "response": [] }] }),
             json!({ "kind": 1, "k": ["requests", 0, "response"], "v": [{ "value": "Done." }] }),
             json!({ "kind": 1, "k": ["requests", 0, "modelState"], "v": { "value": 1, "completedAt": 1_762_500_900_000_i64 } }),
             json!({ "kind": 1, "k": ["customTitle"], "v": "Dark theme" }),
@@ -720,6 +725,7 @@ mod tests {
             .unwrap();
         assert_eq!(new.title.as_deref(), Some("Dark theme"));
         assert_eq!(new.models, ["claude-sonnet-5-5"]);
+        assert_eq!(new.reasoning_effort.as_deref(), Some("high"));
         assert_eq!(new.last_activity.timestamp_millis(), 1_762_500_900_000);
     }
 

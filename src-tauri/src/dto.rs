@@ -43,6 +43,7 @@ pub struct SessionRow {
     pub projectless: bool,
     /// Models the session used, the current one last.
     pub models: Vec<String>,
+    pub reasoning_effort: Option<String>,
     /// The agent definition the session ran as (custom agent, subagent type or role).
     pub agent_type: Option<String>,
     /// No user or assistant messages; injected context doesn't count.
@@ -368,6 +369,7 @@ fn session_row(catalog: &Catalog, session: &Session, now: SystemTime) -> Session
         part_of_parent: session.part_of_parent,
         projectless: session.projectless,
         models: session.models.clone(),
+        reasoning_effort: session.reasoning_effort.clone(),
         agent_type: session.agent_type.clone(),
         empty: session.empty,
         archived: session.archived,
@@ -750,6 +752,7 @@ mod tests {
             part_of_parent: false,
             projectless: false,
             models: vec![],
+            reasoning_effort: None,
             agent_type: None,
             empty: false,
             archived: false,

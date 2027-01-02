@@ -342,6 +342,7 @@ mod tests {
             part_of_parent: false,
             projectless: false,
             models: Vec::new(),
+            reasoning_effort: None,
             agent_type: None,
             empty: false,
         }

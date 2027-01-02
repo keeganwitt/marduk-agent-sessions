@@ -277,6 +277,11 @@ impl AntigravityAdapter {
             };
 
             let size_bytes = files.iter().map(|path| fs_util::path_size(path)).sum();
+            let models = transcript_meta.map(|meta| meta.models).unwrap_or_default();
+            let reasoning_effort = models
+                .last()
+                .and_then(|model| model_variant_effort(model))
+                .map(str::to_owned);
             sessions.push(Session {
                 agent: self.flavor.id,
                 id,
@@ -294,7 +299,8 @@ impl AntigravityAdapter {
                 deleted_with_parent: false,
                 part_of_parent: false,
                 projectless,
-                models: transcript_meta.map(|meta| meta.models).unwrap_or_default(),
+                models,
+                reasoning_effort,
                 agent_type: summary.and_then(|s| s.agent_name.clone()),
                 empty,
             });
@@ -807,6 +813,15 @@ fn parse_transcript_meta(path: &Path) -> io::Result<TranscriptMeta> {
     Ok(meta)
 }
 
+fn model_variant_effort(model: &str) -> Option<&str> {
+    // Antigravity logs the selected Gemini model variant; `thinking` is response text.
+    let (_, effort) = model.strip_prefix("gemini-")?.rsplit_once('-')?;
+    match effort {
+        "low" | "medium" | "high" | "xhigh" | "max" => Some(effort),
+        _ => None,
+    }
+}
+
 fn extract_user_request(content: &str) -> &str {
     if let Some(start) = content.find("<USER_REQUEST>") {
         let after = &content[start + "<USER_REQUEST>".len()..];
@@ -1065,7 +1080,7 @@ mod tests {
                     "source": "MODEL",
                     "type": "PLANNER_RESPONSE",
                     "created_at": "2026-11-25T13:51:00Z",
-                    "model": "gemini-3-pro",
+                    "model": "gemini-4-neon-high",
                     "content": "Checking the file.",
                     "tool_calls": [{
                         "name": "run_command",
@@ -1101,7 +1116,8 @@ mod tests {
         assert!(!a.projectless);
         assert!(a.archived);
         assert_eq!(a.pinned, Some(true));
-        assert_eq!(a.models, vec!["gemini-3-pro"]);
+        assert_eq!(a.models, vec!["gemini-4-neon-high"]);
+        assert_eq!(a.reasoning_effort.as_deref(), Some("high"));
         assert!(!a.empty);
         assert!(adapter.cli().is_none());
         assert!(matches!(

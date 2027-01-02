@@ -16,6 +16,7 @@ import {
   agentTypeOptions,
   modelOptions,
   projectOptions,
+  reasoningEffortOptions,
   restoreChosenFilters,
   hasSubagents,
   sessionMatcher,
@@ -352,6 +353,10 @@ export default function App() {
 
   const projects = useMemo(() => projectOptions(scan?.sessions ?? []), [scan]);
   const models = useMemo(() => modelOptions(scan?.sessions ?? []), [scan]);
+  const reasoningEfforts = useMemo(
+    () => reasoningEffortOptions(scan?.sessions ?? []),
+    [scan],
+  );
   const agentTypes = useMemo(
     () => agentTypeOptions(scan?.sessions ?? []),
     [scan],
@@ -905,6 +910,7 @@ export default function App() {
             labels={labels}
             projects={projects}
             models={models}
+            reasoningEfforts={reasoningEfforts}
             agentTypes={agentTypes}
             hasSubagents={subagentsPresent}
             hasEmpty={emptyPresent}
