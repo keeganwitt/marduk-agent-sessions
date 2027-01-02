@@ -956,7 +956,9 @@ struct Record<'a> {
     custom_title: Option<String>,
     summary: Option<String>,
     is_meta: Option<bool>,
+    is_sidechain: Option<bool>,
     agent_setting: Option<String>,
+    effort: Option<serde_json::Value>,
     #[serde(borrow)]
     message: Option<&'a RawValue>,
 }
@@ -971,6 +973,7 @@ struct MessageModel<'a> {
 #[derive(Default, Clone)]
 struct Parsed {
     models: Vec<String>,
+    reasoning_effort: Option<String>,
     /// The custom agent the session ran as (`claude --agent`), from `agent-setting` records.
     agent_type: Option<String>,
     cwd: Option<String>,
@@ -1000,7 +1003,7 @@ impl Parsed {
     }
 }
 
-fn parse_line(parsed: &mut Parsed, line: &str) {
+fn parse_line(parsed: &mut Parsed, line: &str, sidechain: bool) {
     let Ok(record) = serde_json::from_str::<Record>(line) else {
         return;
     };
@@ -1027,12 +1030,23 @@ fn parse_line(parsed: &mut Parsed, line: &str) {
         }
         Some("assistant") => {
             parsed.has_reply = true;
-            if let Some(model) = record
+            let model = record
                 .message
                 .and_then(|message| serde_json::from_str::<MessageModel>(message.get()).ok())
-                .and_then(|message| message.model)
+                .and_then(|message| message.model);
+            if (sidechain || record.is_sidechain != Some(true))
+                && !model
+                    .as_deref()
+                    .is_some_and(|model| model.trim_start().starts_with('<'))
             {
-                crate::session::note_model(&mut parsed.models, &model);
+                parsed.reasoning_effort = record
+                    .effort
+                    .as_ref()
+                    .and_then(serde_json::Value::as_str)
+                    .and_then(crate::session::recorded_effort);
+            }
+            if let Some(model) = &model {
+                crate::session::note_model(&mut parsed.models, model);
             }
         }
         _ => {}
@@ -1051,9 +1065,9 @@ fn user_prompt_text(message: &RawValue) -> Option<String> {
     }
 }
 
-fn parse_file(path: &Path) -> std::io::Result<Parsed> {
+fn parse_file(path: &Path, sidechain: bool) -> std::io::Result<Parsed> {
     let mut parsed = Parsed::default();
-    jsonl::for_each_line(path, |line| parse_line(&mut parsed, line))?;
+    jsonl::for_each_line(path, |line| parse_line(&mut parsed, line, sidechain))?;
     Ok(parsed)
 }
 
@@ -1062,7 +1076,7 @@ impl ClaudeAdapter {
         let fingerprint = fs_util::fingerprint(path)?;
         let parsed = self
             .cache
-            .get_or_parse(path, fingerprint, || parse_file(path))?;
+            .get_or_parse(path, fingerprint, || parse_file(path, false))?;
         progress.advance(fingerprint.len);
         let mut session = session_from(path, parsed, fingerprint);
         let state = self.session_state(path, &session.id);
@@ -1083,7 +1097,7 @@ impl ClaudeAdapter {
         let fingerprint = fs_util::fingerprint(path)?;
         let parsed = self
             .cache
-            .get_or_parse(path, fingerprint, || parse_file(path))?;
+            .get_or_parse(path, fingerprint, || parse_file(path, true))?;
         progress.advance(fingerprint.len);
         let stem = path
             .file_stem()
@@ -1120,6 +1134,7 @@ impl ClaudeAdapter {
             part_of_parent: true,
             projectless: parent.projectless,
             models: parsed.models.clone(),
+            reasoning_effort: parsed.reasoning_effort.clone(),
             agent_type,
             empty: parsed.is_empty(),
         })
@@ -1129,6 +1144,7 @@ impl ClaudeAdapter {
 fn session_from(path: &Path, parsed: Parsed, fingerprint: Fingerprint) -> Session {
     let models = parsed.models.clone();
     let agent_type = parsed.agent_type.clone();
+    let reasoning_effort = parsed.reasoning_effort.clone();
     let id = path
         .file_stem()
         .unwrap_or_default()
@@ -1159,6 +1175,7 @@ fn session_from(path: &Path, parsed: Parsed, fingerprint: Fingerprint) -> Sessio
         part_of_parent: false,
         projectless: false,
         models,
+        reasoning_effort,
         agent_type,
         empty,
     }

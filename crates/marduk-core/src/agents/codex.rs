@@ -347,6 +347,7 @@ struct Parsed {
     /// Forked subagents start with a copy of their parent's history; records numbered
     /// below this ordinal are that copy.
     history_start: Option<u64>,
+    unmarked_fork: bool,
     /// Ordinal of the first record, which orders a paginated thread's files.
     first_ordinal: Option<u64>,
     agent_path: Option<String>,
@@ -354,6 +355,8 @@ struct Parsed {
     agent_role: Option<String>,
     runtime_roots: Vec<String>,
     models: Vec<String>,
+    // A rollout page can contain no turns, or its last turn can explicitly have no effort.
+    last_turn_effort: Option<Option<String>>,
     /// An assistant message, or a compaction standing in for earlier messages, outside copied
     /// parent history.
     has_reply: bool,
@@ -631,6 +634,9 @@ fn parse_line(parsed: &mut Parsed, line: &str) {
                 parsed.parent_id = parent_thread(&meta);
                 parsed.spawned = meta["source"]["subagent"]["thread_spawn"].is_object();
                 parsed.history_start = meta["subagent_history_start_ordinal"].as_u64();
+                parsed.unmarked_fork = parsed.spawned
+                    && meta["forked_from_id"].is_string()
+                    && parsed.history_start.is_none();
                 let spawn = &meta["source"]["subagent"]["thread_spawn"];
                 let field = |name: &str| {
                     meta[name]
@@ -657,6 +663,15 @@ fn parse_line(parsed: &mut Parsed, line: &str) {
             if let Ok(context) = serde_json::from_str::<Value>(payload.get()) {
                 if let Some(model) = context["model"].as_str() {
                     crate::session::note_model(&mut parsed.models, model);
+                }
+                if parsed.history_start.is_none() || record.ordinal.is_some() {
+                    parsed.last_turn_effort = Some(
+                        context["effort"]
+                            .as_str()
+                            .map(str::trim)
+                            .filter(|effort| !effort.is_empty())
+                            .map(str::to_owned),
+                    );
                 }
                 if let Some(cwd) = context["cwd"].as_str() {
                     parsed.turn_directories.insert(cwd.to_owned());
@@ -886,6 +901,16 @@ fn session_from(
         .flatten()
         .find_map(|text| jsonl::to_title(&text));
     let primary = segments[0].path.clone();
+    let reasoning_effort = if first.unmarked_fork {
+        None
+    } else {
+        segments
+            .iter()
+            .rev()
+            .find_map(|segment| segment.parsed.last_turn_effort.as_ref())
+            .cloned()
+            .flatten()
+    };
     Session {
         agent: "codex",
         id,
@@ -915,6 +940,7 @@ fn session_from(
             }
             models
         }),
+        reasoning_effort,
         agent_type: first.agent_role.clone(),
         empty,
     }
@@ -1230,10 +1256,12 @@ mod tests {
     }
 
     #[test]
-    fn records_models_from_turn_context() {
+    fn records_models_and_latest_effort_from_turn_context() {
         let home = tempfile::tempdir().unwrap();
-        let context = |model: &str| {
-            format!(r#"{{"type":"turn_context","payload":{{"model":"{model}","cwd":"/work"}}}}"#)
+        let context = |model: &str, effort: &str| {
+            format!(
+                r#"{{"type":"turn_context","payload":{{"model":"{model}","effort":{effort},"cwd":"/work"}}}}"#
+            )
         };
         write(
             &home
@@ -1241,9 +1269,9 @@ mod tests {
                 .join(format!("sessions/2026/11/06/rollout-x-{ID}.jsonl")),
             &[
                 rollout(ID),
-                context("gpt-6.1"),
-                context("gpt-6.1-mini"),
-                context("gpt-6.1"),
+                context("gpt-6.1", r#""high""#),
+                context("gpt-6.1-mini", r#""low""#),
+                context("gpt-6.1", "null"),
             ]
             .join("\n"),
         );
@@ -1251,6 +1279,7 @@ mod tests {
         let sessions = adapter(home.path(), None).scan().sessions;
 
         assert_eq!(sessions[0].models, ["gpt-6.1-mini", "gpt-6.1"]);
+        assert_eq!(sessions[0].reasoning_effort, None);
     }
 
     #[test]
@@ -1364,6 +1393,7 @@ mod tests {
                 r#"{{"ordinal":100,"timestamp":"2026-09-18T01:00:00Z","type":"session_meta","payload":{{"id":"{ID}","cwd":"/w","history_mode":"paginated"}}}}"#
             ),
             r#"{"ordinal":101,"type":"response_item","payload":{"type":"message","role":"user","content":[{"type":"input_text","text":"first page"}]}}"#.to_string(),
+            r#"{"ordinal":102,"type":"turn_context","payload":{"model":"gpt-6.1","effort":"high"}}"#.to_string(),
         ]
         .join("\n");
         let page2 = [
@@ -1371,6 +1401,7 @@ mod tests {
                 r#"{{"ordinal":600,"timestamp":"2026-09-18T06:00:00Z","type":"session_meta","payload":{{"id":"{ID}","cwd":"/w","history_mode":"paginated"}}}}"#
             ),
             r#"{"ordinal":601,"type":"response_item","payload":{"type":"message","role":"user","content":[{"type":"input_text","text":"second page"}]}}"#.to_string(),
+            r#"{"ordinal":602,"type":"turn_context","payload":{"model":"gpt-6.1","effort":"low"}}"#.to_string(),
         ]
         .join("\n");
         write_zst(
@@ -1391,6 +1422,7 @@ mod tests {
         assert_eq!(result.sessions.len(), 1);
         let session = &result.sessions[0];
         assert_eq!(session.files.len(), 2);
+        assert_eq!(session.reasoning_effort.as_deref(), Some("low"));
         let texts: Vec<String> = codex
             .transcript(session)
             .unwrap()
@@ -1525,6 +1557,7 @@ mod tests {
                 r#"{{"type":"session_meta","payload":{{"id":"{child}","forked_from_id":"{parent}","cwd":"/child","source":{{"subagent":{{"thread_spawn":{{"parent_thread_id":"{parent}"}}}}}}}}}}"#
             ),
             format!(r#"{{"type":"session_meta","payload":{{"id":"{parent}","cwd":"/parent","source":"vscode"}}}}"#),
+            r#"{"type":"turn_context","payload":{"model":"gpt-6.1","effort":"high"}}"#.to_string(),
         ]
         .join("\n");
         write(
@@ -1539,6 +1572,7 @@ mod tests {
         assert_eq!(session.id, child);
         assert_eq!(session.parent_id.as_deref(), Some(parent));
         assert_eq!(session.project_dir.as_deref(), Some("/child"));
+        assert_eq!(session.reasoning_effort, None);
         assert!(session.deleted_with_parent);
     }
 
@@ -1549,13 +1583,15 @@ mod tests {
         let child = "01a1b219-0bdd-7943-9859-dc596e56a148";
         let content = [
             format!(
-                r#"{{"ordinal":5,"type":"session_meta","payload":{{"id":"{child}","forked_from_id":"{parent}","subagent_history_start_ordinal":3,"agent_path":"/root/review_consent","agent_nickname":"Volta","source":{{"subagent":{{"thread_spawn":{{"parent_thread_id":"{parent}"}}}}}}}}}}"#
+                r#"{{"ordinal":7,"type":"session_meta","payload":{{"id":"{child}","forked_from_id":"{parent}","subagent_history_start_ordinal":4,"agent_path":"/root/review_consent","agent_nickname":"Volta","source":{{"subagent":{{"thread_spawn":{{"parent_thread_id":"{parent}"}}}}}}}}}}"#
             ),
             format!(r#"{{"ordinal":0,"type":"session_meta","payload":{{"id":"{parent}"}}}}"#),
             r#"{"ordinal":1,"type":"response_item","payload":{"type":"message","role":"user","content":[{"type":"input_text","text":"The parent's question"}]}}"#.to_string(),
             r#"{"ordinal":2,"type":"response_item","payload":{"type":"message","role":"assistant","content":[{"type":"output_text","text":"The parent's answer"}]}}"#.to_string(),
-            r#"{"ordinal":3,"type":"response_item","payload":{"type":"message","role":"user","content":[{"type":"input_text","text":"Review the consent flow"}]}}"#.to_string(),
-            r#"{"ordinal":4,"type":"response_item","payload":{"type":"message","role":"assistant","content":[{"type":"output_text","text":"Reviewed."}]}}"#.to_string(),
+            r#"{"ordinal":3,"type":"turn_context","payload":{"model":"gpt-6.1","effort":"high"}}"#.to_string(),
+            r#"{"ordinal":4,"type":"response_item","payload":{"type":"message","role":"user","content":[{"type":"input_text","text":"Review the consent flow"}]}}"#.to_string(),
+            r#"{"ordinal":5,"type":"turn_context","payload":{"model":"gpt-6.1-mini","effort":"low"}}"#.to_string(),
+            r#"{"ordinal":6,"type":"response_item","payload":{"type":"message","role":"assistant","content":[{"type":"output_text","text":"Reviewed."}]}}"#.to_string(),
         ]
         .join("\n");
         write(
@@ -1568,6 +1604,8 @@ mod tests {
         let session = codex.scan().sessions.remove(0);
 
         assert_eq!(session.title.as_deref(), Some("review_consent · Volta"));
+        assert_eq!(session.models, ["gpt-6.1-mini"]);
+        assert_eq!(session.reasoning_effort.as_deref(), Some("low"));
         let transcript = codex.transcript(&session).unwrap();
         let texts: Vec<&str> = transcript
             .head

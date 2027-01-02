@@ -1807,6 +1807,11 @@ describe("App", () => {
 
   it("nests subagents under their parent and shows orphans at the top level", async () => {
     const user = userEvent.setup();
+    vi.mocked(ipc.getColumns).mockResolvedValue({
+      widths: {},
+      hidden: [],
+      shown: ["reasoningEffort"],
+    });
     scanSessions.mockResolvedValue(
       scanOf(
         makeSession({
@@ -1814,6 +1819,7 @@ describe("App", () => {
           id: "p",
           agent: "codex",
           title: "Main thread",
+          reasoningEffort: "high",
         }),
         makeSession({
           uid: "g",
@@ -1821,6 +1827,7 @@ describe("App", () => {
           agent: "codex",
           title: "Guardian review",
           parentId: "p",
+          reasoningEffort: "low",
         }),
         makeSession({
           uid: "o",
@@ -1836,6 +1843,17 @@ describe("App", () => {
     render(<App />);
 
     expect(await screen.findByText("Main thread")).toBeInTheDocument();
+    expect(
+      await screen.findByRole("columnheader", { name: "Reasoning effort" }),
+    ).toBeInTheDocument();
+    expect(
+      within(screen.getByRole("row", { name: /Main thread/ })).getByRole(
+        "cell",
+        {
+          name: "high",
+        },
+      ),
+    ).toBeInTheDocument();
     expect(screen.queryByText("Guardian review")).not.toBeInTheDocument();
     expect(screen.getByText("Lost review")).toBeInTheDocument();
     expect(screen.getByText("Parent deleted")).toBeInTheDocument();
@@ -1845,6 +1863,12 @@ describe("App", () => {
     });
     await user.click(expander);
     expect(screen.getByText("Guardian review")).toBeInTheDocument();
+    expect(
+      within(screen.getByRole("row", { name: /Guardian review/ })).getByRole(
+        "cell",
+        { name: "low" },
+      ),
+    ).toBeInTheDocument();
     expect(expander).toHaveAttribute("aria-expanded", "true");
 
     await user.click(

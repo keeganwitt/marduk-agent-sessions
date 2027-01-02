@@ -555,6 +555,12 @@ export function SessionTable(props: Props) {
           </td>
         );
       }
+      case "reasoningEffort":
+        return (
+          <td key={column.id}>
+            {session.reasoningEffort ?? <span className="muted">—</span>}
+          </td>
+        );
       case "project":
         return (
           <td key={column.id} className="project">

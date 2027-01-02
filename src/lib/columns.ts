@@ -4,6 +4,7 @@ export type ColumnId =
   | "agent"
   | "agentType"
   | "model"
+  | "reasoningEffort"
   | "project"
   | "created"
   | "lastActivity"
@@ -60,6 +61,15 @@ export const COLUMNS: readonly ColumnDef[] = [
     label: "Model",
     defaultWidth: 140,
     minWidth: 60,
+    hideable: true,
+    numeric: false,
+    defaultHidden: true,
+  },
+  {
+    id: "reasoningEffort",
+    label: "Reasoning effort",
+    defaultWidth: 150,
+    minWidth: 70,
     hideable: true,
     numeric: false,
     defaultHidden: true,

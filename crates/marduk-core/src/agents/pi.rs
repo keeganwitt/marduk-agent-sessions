@@ -116,18 +116,18 @@ impl AgentAdapter for PiAdapter {
 
 /// Pi sessions are trees: rewinds and forks leave abandoned entries in the file. Only the
 /// branch ending at the last entry is what the user last saw.
-fn active_branch(records: &[Value]) -> std::collections::HashSet<String> {
-    let parents: HashMap<&str, Option<&str>> = records
-        .iter()
-        .filter_map(|record| Some((record["id"].as_str()?, record["parentId"].as_str())))
-        .collect();
+fn active_branch<'a>(
+    entries: impl Iterator<Item = (&'a str, Option<&'a str>)>,
+) -> std::collections::HashSet<&'a str> {
+    let mut parents = HashMap::new();
+    let mut current = None;
+    for (id, parent) in entries {
+        parents.insert(id, parent);
+        current = Some(id);
+    }
     let mut active = std::collections::HashSet::new();
-    let mut current = records
-        .iter()
-        .rev()
-        .find_map(|record| record["id"].as_str());
     while let Some(id) = current {
-        if !active.insert(id.to_string()) {
+        if !active.insert(id) {
             break;
         }
         current = parents.get(id).copied().flatten();
@@ -142,7 +142,11 @@ fn read_transcript(path: &Path) -> std::io::Result<Transcript> {
             records.push(record);
         }
     })?;
-    let active = active_branch(&records);
+    let active = active_branch(
+        records
+            .iter()
+            .filter_map(|record| Some((record["id"].as_str()?, record["parentId"].as_str()))),
+    );
     let mut builder = TranscriptBuilder::default();
     for record in &records {
         if let Some(id) = record["id"].as_str()
@@ -225,6 +229,7 @@ fn append_message(
 #[derive(Default, Clone)]
 struct Parsed {
     models: Vec<String>,
+    reasoning_effort: Option<String>,
     id: Option<String>,
     cwd: Option<String>,
     name: Option<String>,
@@ -233,10 +238,7 @@ struct Parsed {
     has_messages: bool,
 }
 
-fn parse_line(parsed: &mut Parsed, line: &str) {
-    let Ok(record) = serde_json::from_str::<Value>(line) else {
-        return;
-    };
+fn parse_record(parsed: &mut Parsed, record: &Value) {
     if let Some(timestamp) = record["timestamp"].as_str() {
         parsed.span.observe(jsonl::parse_timestamp(timestamp));
     }
@@ -281,9 +283,52 @@ fn id_from_file_name(path: &Path) -> String {
     }
 }
 
+struct BranchEntry {
+    id: String,
+    parent: Option<String>,
+    effort: Option<String>,
+}
+
 fn parse_file(path: &Path) -> std::io::Result<Parsed> {
     let mut parsed = Parsed::default();
-    jsonl::for_each_line(path, |line| parse_line(&mut parsed, line))?;
+    let mut branch_entries = Vec::new();
+    jsonl::for_each_line(path, |line| {
+        let Ok(record) = serde_json::from_str::<Value>(line) else {
+            return;
+        };
+        parse_record(&mut parsed, &record);
+        let effort = if record["type"] == "thinking_level_change" {
+            record["thinkingLevel"]
+                .as_str()
+                .and_then(crate::session::recorded_effort)
+        } else {
+            None
+        };
+        if record["type"] == "session" {
+            return;
+        }
+        if let Some(id) = record["id"].as_str() {
+            branch_entries.push(BranchEntry {
+                id: id.to_owned(),
+                parent: record["parentId"].as_str().map(str::to_owned),
+                effort,
+            });
+        } else if effort.is_some() {
+            parsed.reasoning_effort = effort;
+        }
+    })?;
+    if !branch_entries.is_empty() {
+        let active = active_branch(
+            branch_entries
+                .iter()
+                .map(|entry| (entry.id.as_str(), entry.parent.as_deref())),
+        );
+        parsed.reasoning_effort = branch_entries
+            .iter()
+            .rev()
+            .filter(|entry| active.contains(entry.id.as_str()))
+            .find_map(|entry| entry.effort.clone());
+    }
     Ok(parsed)
 }
 
@@ -324,6 +369,7 @@ fn session_from(path: &Path, parsed: Parsed, fingerprint: Fingerprint) -> Sessio
         part_of_parent: false,
         projectless: false,
         models: parsed.models,
+        reasoning_effort: parsed.reasoning_effort,
         agent_type: None,
         empty: !parsed.has_messages,
     }
@@ -447,9 +493,11 @@ mod tests {
         let root = tempfile::tempdir().unwrap();
         let content = [
             r#"{"type":"session","version":3,"id":"s","cwd":"/w"}"#,
-            r#"{"type":"message","id":"u1","parentId":null,"message":{"role":"user","content":[{"type":"text","text":"first try"}]}}"#,
+            r#"{"type":"thinking_level_change","id":"effort","parentId":null,"thinkingLevel":"medium"}"#,
+            r#"{"type":"thinking_level_change","id":"abandoned-effort","parentId":"effort","thinkingLevel":"high"}"#,
+            r#"{"type":"message","id":"u1","parentId":"abandoned-effort","message":{"role":"user","content":[{"type":"text","text":"first try"}]}}"#,
             r#"{"type":"message","id":"a1","parentId":"u1","message":{"role":"assistant","content":[{"type":"text","text":"abandoned answer"}]}}"#,
-            r#"{"type":"message","id":"u2","parentId":null,"message":{"role":"user","content":[{"type":"text","text":"rewound prompt"}]}}"#,
+            r#"{"type":"message","id":"u2","parentId":"effort","message":{"role":"user","content":[{"type":"text","text":"rewound prompt"}]}}"#,
             r#"{"type":"message","id":"a2","parentId":"u2","message":{"role":"assistant","content":[{"type":"toolCall","id":"c1","name":"bash","arguments":{"command":"ls"}}]}}"#,
             r#"{"type":"message","id":"r1","parentId":"a2","message":{"role":"toolResult","toolCallId":"c1","toolName":"bash","content":[{"type":"text","text":"a.txt"}]}}"#,
             r#"{"type":"message","id":"a3","parentId":"r1","message":{"role":"assistant","content":[{"type":"text","text":"Found a.txt"}]}}"#,
@@ -458,6 +506,7 @@ mod tests {
         write_session(root.path(), &content);
         let adapter = PiAdapter::new(root.path().to_path_buf());
         let session = adapter.scan().sessions.remove(0);
+        assert_eq!(session.reasoning_effort.as_deref(), Some("medium"));
 
         let messages = adapter.transcript(&session).unwrap().head;
 

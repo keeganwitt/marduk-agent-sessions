@@ -144,6 +144,7 @@ impl AirAdapter {
             part_of_parent: false,
             projectless: false,
             models: metadata.models,
+            reasoning_effort: metadata.reasoning_effort,
             agent_type: summary
                 .runtime
                 .and_then(|runtime| runtime.agent_id)
@@ -319,6 +320,7 @@ struct EventMetadata {
     first_prompt: Option<String>,
     agent: Option<String>,
     models: Vec<String>,
+    reasoning_effort: Option<String>,
     archived: Option<bool>,
     has_messages: bool,
 }
@@ -348,11 +350,22 @@ impl EventMetadata {
             "ThreadUnarchived" | "SessionUnarchived" => self.archived = Some(false),
             "SessionArchiveStateChanged" => self.archived = payload["archived"].as_bool(),
             "ConfigOptionUpdated" => {
-                for option in payload["configOptions"].as_array().into_iter().flatten() {
-                    if option["category"].as_str() == Some("model")
-                        && let Some(model) = option["value"].as_str()
-                    {
-                        note_model(&mut self.models, model);
+                if let Some(options) = payload["configOptions"].as_array() {
+                    self.reasoning_effort = None;
+                    for option in options {
+                        match option["category"].as_str() {
+                            Some("model") => {
+                                if let Some(model) = option["value"].as_str() {
+                                    note_model(&mut self.models, model);
+                                }
+                            }
+                            Some("thought_level") => {
+                                self.reasoning_effort = option["value"]
+                                    .as_str()
+                                    .and_then(crate::session::recorded_effort);
+                            }
+                            _ => {}
+                        }
                     }
                 }
             }
@@ -500,7 +513,10 @@ mod tests {
             event(
                 1020,
                 "ConfigOptionUpdated",
-                json!({"configOptions": [{"category": "model", "value": "sample-model"}]}),
+                json!({"configOptions": [
+                    {"category": "model", "value": "sample-model"},
+                    {"category": "thought_level", "value": "high"},
+                ]}),
             ),
             event(
                 1030,
@@ -541,6 +557,7 @@ mod tests {
         assert_eq!(session.created.unwrap().timestamp_millis(), 1000);
         assert_eq!(session.last_activity.timestamp_millis(), 1060);
         assert_eq!(session.models, ["sample-model"]);
+        assert_eq!(session.reasoning_effort.as_deref(), Some("high"));
         assert_eq!(session.agent_type.as_deref(), Some("codex"));
         assert_eq!(session.files, [journal, summary]);
         assert!(session.archived);

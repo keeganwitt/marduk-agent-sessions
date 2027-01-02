@@ -247,6 +247,7 @@ struct Parsed {
     first_prompt: Option<String>,
     span: Span,
     models: Vec<String>,
+    reasoning_effort: Option<String>,
     has_messages: bool,
 }
 
@@ -260,6 +261,14 @@ fn parse_line(parsed: &mut Parsed, line: &str) {
             .and_then(jsonl::parse_timestamp),
     );
     let data = &record["data"];
+    if matches!(
+        record["type"].as_str(),
+        Some("session.start" | "session.model_change")
+    ) {
+        parsed.reasoning_effort = data["reasoningEffort"]
+            .as_str()
+            .and_then(crate::session::recorded_effort);
+    }
     for key in ["selectedModel", "newModel", "model"] {
         if let Some(model) = data[key].as_str() {
             crate::session::note_model(&mut parsed.models, model);
@@ -348,6 +357,7 @@ fn session_from(
         part_of_parent: false,
         projectless: false,
         models: parsed.models,
+        reasoning_effort: parsed.reasoning_effort,
         agent_type: None,
         empty: !parsed.has_messages,
     }
@@ -453,14 +463,15 @@ mod tests {
     const ID: &str = "459987cf-cdb8-4ba0-9065-f470cbe762ce";
 
     #[test]
-    fn records_models_from_session_events() {
+    fn records_models_and_current_effort_from_session_events() {
         let root = tempfile::tempdir().unwrap();
         write_session(
             root.path(),
             "s1",
             &[
-                r#"{"type":"session.start","data":{"sessionId":"s1","selectedModel":"claude-sonnet-5"}}"#,
-                r#"{"type":"session.model_change","data":{"newModel":"gpt-6.1"}}"#,
+                r#"{"type":"session.start","data":{"sessionId":"s1","selectedModel":"claude-sonnet-5","reasoningEffort":"high"}}"#,
+                r#"{"type":"session.model_change","data":{"newModel":"gpt-6.1","reasoningEffort":"xhigh"}}"#,
+                r#"{"type":"assistant.message","data":{"content":"Done","reasoningEffort":"low"}}"#,
             ],
             None,
         );
@@ -470,6 +481,19 @@ mod tests {
             .sessions;
 
         assert_eq!(sessions[0].models, ["claude-sonnet-5", "gpt-6.1"]);
+        assert_eq!(sessions[0].reasoning_effort.as_deref(), Some("xhigh"));
+    }
+
+    #[test]
+    fn clears_effort_on_a_model_change_to_auto() {
+        let mut parsed = Parsed::default();
+        for event in [
+            r#"{"type":"session.start","data":{"selectedModel":"gpt-6.1","reasoningEffort":"high"}}"#,
+            r#"{"type":"session.model_change","data":{"newModel":"auto","reasoningEffort":null}}"#,
+        ] {
+            parse_line(&mut parsed, event);
+        }
+        assert_eq!(parsed.reasoning_effort, None);
     }
 
     fn write_session(

@@ -822,6 +822,7 @@ impl Writer<'_> {
                 "isSidechain": sidechain,
                 "timestamp": self.stamp(ago),
                 "message": message,
+                "effort": (kind == "assistant").then_some(if sidechain { "low" } else { "high" }),
             })
         };
         if spec.title == LINKS && !sidechain {
@@ -939,7 +940,8 @@ impl Writer<'_> {
                 json!({ "type": "user_message", "message": spec.title }),
             ),
             json!({ "timestamp": self.stamp(spec.created), "type": "turn_context",
-                    "payload": { "cwd": cwd, "model": model("codex", spec.title) } }),
+                    "payload": { "cwd": cwd, "model": model("codex", spec.title),
+                        "effort": if spawned_by.is_some() { "medium" } else { "high" } } }),
             item(
                 spec.step(1),
                 json!({ "type": "message", "role": "assistant", "content": [{ "type": "output_text", "text": PLAN }] }),
@@ -993,7 +995,8 @@ impl Writer<'_> {
             event(
                 "session.start",
                 spec.created,
-                json!({ "sessionId": id, "selectedModel": model("copilot", spec.title), "context": { "cwd": cwd } }),
+                json!({ "sessionId": id, "selectedModel": model("copilot", spec.title),
+                    "reasoningEffort": "medium", "context": { "cwd": cwd } }),
             ),
             event(
                 "user.message",
@@ -1051,9 +1054,11 @@ impl Writer<'_> {
                     "timestamp": self.stamp(spec.created), "cwd": cwd }),
             json!({ "type": "model_change", "id": "m0", "parentId": null,
                     "timestamp": self.stamp(spec.created), "modelId": model("pi", spec.title) }),
+            json!({ "type": "thinking_level_change", "id": "t0", "parentId": "m0",
+                    "timestamp": self.stamp(spec.created), "thinkingLevel": "medium" }),
             entry(
                 "e1",
-                None,
+                Some("t0"),
                 spec.created,
                 json!({ "role": "user", "content": [{ "type": "text", "text": spec.title }] }),
             ),
@@ -1187,7 +1192,14 @@ impl Writer<'_> {
                     "status": "completed", "input": { "command": COMMAND }, "content": LISTING,
                 }}),
             )?;
-            message(3, "assistant", spec.last, json!({ "content": [] }))?;
+            message(
+                3,
+                "assistant",
+                spec.last,
+                json!({
+                    "content": [], "model": { "providerID": "openai", "id": "gpt-6.1", "variant": "high" }
+                }),
+            )?;
             part(
                 3,
                 0,
@@ -1236,7 +1248,7 @@ impl Writer<'_> {
                         format!("msg_{id}_{seq}"),
                         id,
                         self.millis(ago),
-                        json!({ "role": role }).to_string()
+                        json!({ "role": role, "variant": (role == "assistant").then_some("medium") }).to_string()
                     ],
                 ))
             };
@@ -1330,6 +1342,7 @@ impl Writer<'_> {
                 "timestamp": self.millis(spec.created),
                 "responseTimestamp": self.millis(spec.last),
                 "modelId": format!("copilot/{}", model("vscode", spec.title)),
+                "modelConfiguration": { "reasoningEffort": "high" },
                 "message": { "text": spec.title },
                 "response": [
                     { "value": PLAN },
@@ -1446,7 +1459,10 @@ impl Writer<'_> {
             event("ThreadCreated", json!({"cwd": project, "agentId": "codex"})),
             event(
                 "ConfigOptionUpdated",
-                json!({"configOptions": [{"id": "model", "category": "model", "value": model("codex", title)}]}),
+                json!({"configOptions": [
+                    {"id": "model", "category": "model", "value": model("codex", title)},
+                    {"id": "reasoning_effort", "category": "thought_level", "value": "medium"},
+                ]}),
             ),
             event(
                 "MessageDelta",
@@ -1583,7 +1599,7 @@ impl Writer<'_> {
                 "source": "MODEL",
                 "type": "PLANNER_RESPONSE",
                 "created_at": self.stamp(age + 30 * MINUTE),
-                "model": "gemini-3-pro",
+                "model": "gemini-4-neon-high",
                 "content": PLAN,
                 "tool_calls": [{
                     "name": "run_command",
@@ -1602,7 +1618,7 @@ impl Writer<'_> {
                 "source": "MODEL",
                 "type": "PLANNER_RESPONSE",
                 "created_at": self.stamp(age),
-                "model": "gemini-3-pro",
+                "model": "gemini-4-neon-high",
                 "content": summary(title),
             }),
         ];

@@ -1261,13 +1261,23 @@ mod tests {
         let parent = project.join(format!("{id}.jsonl"));
         fs::write(
             &parent,
-            r#"{"type":"user","cwd":"/w","message":{"role":"user","content":"main task"}}"#,
+            [
+                r#"{"type":"user","cwd":"/w","message":{"role":"user","content":"main task"}}"#,
+                r#"{"type":"assistant","effort":"high","message":{"role":"assistant","model":"claude-opus-5","content":[]}}"#,
+                r#"{"type":"assistant","isSidechain":true,"effort":"low","message":{"role":"assistant","model":"claude-opus-5","content":[]}}"#,
+                r#"{"type":"assistant","message":{"role":"assistant","model":"<synthetic>","content":[]}}"#,
+            ]
+            .join("\n"),
         )
         .unwrap();
         let child = subagents.join("agent-a1.jsonl");
         fs::write(
             &child,
-            r#"{"type":"user","isSidechain":true,"message":{"role":"user","content":"look things up"}}"#,
+            [
+                r#"{"type":"user","isSidechain":true,"message":{"role":"user","content":"look things up"}}"#,
+                r#"{"type":"assistant","isSidechain":true,"effort":"low","message":{"role":"assistant","model":"claude-opus-5","content":[]}}"#,
+            ]
+            .join("\n"),
         )
         .unwrap();
         fs::write(
@@ -1290,6 +1300,8 @@ mod tests {
         assert_eq!(sub.title.as_deref(), Some("Research the API"));
         assert_eq!(sub.agent_type.as_deref(), Some("general-purpose"));
         assert_eq!(sub.parent_id.as_deref(), Some(id));
+        assert_eq!(sub.reasoning_effort.as_deref(), Some("low"));
+        assert_eq!(main.reasoning_effort.as_deref(), Some("high"));
         assert_eq!(sub.files.len(), 2);
         assert!(matches!(
             catalog.delete_plan(sub),
