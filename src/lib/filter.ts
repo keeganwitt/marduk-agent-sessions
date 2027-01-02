@@ -15,6 +15,7 @@ export interface SessionFilter {
   agent: string;
   /** A model the session used at any point, or `ALL_MODELS`. */
   model: string;
+  reasoningEffort: string | null;
   /** The agent definition the session ran as, or `ALL_AGENT_TYPES`. */
   agentType: string;
   archive: ArchiveFilter;
@@ -40,6 +41,7 @@ export const NO_PROJECT = "<no project>";
 export const EMPTY_FILTER: SessionFilter = {
   agent: ALL_AGENTS,
   model: ALL_MODELS,
+  reasoningEffort: null,
   agentType: ALL_AGENT_TYPES,
   archive: "all",
   pin: "all",
@@ -65,6 +67,8 @@ export function sessionMatcher(
   return (session) =>
     (filter.agent === ALL_AGENTS || session.agent === filter.agent) &&
     (filter.model === ALL_MODELS || session.models.includes(filter.model)) &&
+    (filter.reasoningEffort === null ||
+      session.reasoningEffort === filter.reasoningEffort) &&
     (filter.agentType === ALL_AGENT_TYPES ||
       session.agentType === filter.agentType) &&
     (filter.archive === "all" ||
@@ -206,6 +210,20 @@ export function modelOptions(
     .sort((a, b) => b.count - a.count || a.model.localeCompare(b.model));
 }
 
+export function reasoningEffortOptions(
+  sessions: SessionRow[],
+): { effort: string; count: number }[] {
+  const counts = new Map<string, number>();
+  for (const { reasoningEffort } of sessions) {
+    if (reasoningEffort) {
+      counts.set(reasoningEffort, (counts.get(reasoningEffort) ?? 0) + 1);
+    }
+  }
+  return [...counts]
+    .map(([effort, count]) => ({ effort, count }))
+    .sort((a, b) => a.effort.localeCompare(b.effort));
+}
+
 /** Every agent type sessions ran as, with how many did, the most common first. */
 export function agentTypeOptions(
   sessions: SessionRow[],
@@ -231,6 +249,7 @@ export const FILTERS = [
   "archive",
   "pin",
   "model",
+  "reasoningEffort",
   "agentType",
   "subagents",
   "parentMissing",
